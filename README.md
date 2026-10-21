@@ -8,13 +8,20 @@ L'énoncé complet se trouve dans [isolation.pdf](isolation.pdf).
 
 ## Équipe
 
-Numéro d'équipe : **eqXXX** (à compléter, sert aussi à nommer le fichier remis `Client-eqXXX.jar`)
+Numéro d'équipe : **eq307**. Le fichier remis doit s'appeler `Client-eq307.jar`.
 
 | Membre | Utilisateur GitHub |
 |---|---|
-| À compléter | [@DHMPROG](https://github.com/DHMPROG) |
-| À compléter | À compléter |
-| À compléter | À compléter |
+| Amine Dahmane | [@DHMPROG](https://github.com/DHMPROG) |
+| Eliott Demers-Gagné | [@PeetaBread](https://github.com/PeetaBread) |
+| Mattias Gasparello | [@SillyBiIIy](https://github.com/SillyBiIIy) |
+
+| Échéance | Date |
+|---|---|
+| Point de contrôle 1 | 11 novembre 2026 |
+| Point de contrôle 2 | 25 novembre 2026 |
+| Tournoi | 2 décembre 2026 |
+| Remise du rapport | 7 décembre 2026 |
 
 La répartition des tâches et le suivi de qui a fait quoi se trouvent dans [ROADMAP.md](ROADMAP.md). Les règles de travail en équipe (branches, commits, pull requests) sont décrites dans [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -64,7 +71,7 @@ Le but est d'isoler l'adversaire. Le premier joueur qui ne peut plus déplacer s
 - Respecter le temps alloué par coup : 5 secondes au tournoi, mais le programme doit fonctionner avec n'importe quelle limite (elle est transmise au début de chaque partie).
 - Pouvoir jouer avec les rouges comme avec les noirs (la couleur est attribuée par le serveur).
 - Jouer plusieurs parties consécutives sans être redémarré.
-- S'exécuter avec la commande `java -jar Client-eqXXX.jar`. Toute non-conformité du nom ou de l'exécution peut coûter jusqu'à la totalité des points.
+- S'exécuter avec la commande `java -jar Client-eq307.jar`. Toute non-conformité du nom ou de l'exécution peut coûter jusqu'à la totalité des points.
 
 ### Points à clarifier
 
@@ -133,8 +140,8 @@ Depuis la racine du dépôt :
 
 ```sh
 javac -encoding UTF-8 --release 17 -d out client/*.java
-jar --create --file Client-eqXXX.jar --main-class Client -C out .
-java -jar Client-eqXXX.jar [hote] [port]
+jar --create --file Client-eq307.jar --main-class Client -C out .
+java -jar Client-eq307.jar [hote] [port]
 ```
 
 Par défaut, le client se connecte à `localhost` sur le port `8888`.
@@ -150,7 +157,7 @@ Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un
 1. Lancer `isolation-win11/boardgame/BoardGame.exe`.
 2. Choisir `Réseau` pour le joueur que doit incarner le client et `Ordinateur` (niveau 1, 2 ou 3) pour l'autre.
 3. Vérifier le port (8888 par défaut) puis cliquer sur `Start`.
-4. Lancer le client : `java -jar Client-eqXXX.jar`.
+4. Lancer le client : `java -jar Client-eq307.jar`.
 
 Lors d'une partie entre deux joueurs réseau, le client connecté depuis le plus longtemps joue les rouges.
 
@@ -169,4 +176,4 @@ Pour évaluer une modification de l'IA, utiliser le mode batch : régler le nomb
 | Rapport de laboratoire | 3 |
 | **Total** | **15** |
 
-Les points bonus ne permettent pas de dépasser 15/15. Les dates des points de contrôle sont publiées sur Moodle.
+Les points bonus ne permettent pas de dépasser 15/15.

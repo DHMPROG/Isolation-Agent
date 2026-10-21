@@ -26,14 +26,16 @@ Vues utiles sur GitHub :
 
 ## Échéances
 
-Les dates exactes sont publiées sur Moodle. Les compléter ici dès qu'elles sont connues.
+Les mêmes dates sont configurées comme échéances des [jalons GitHub](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/milestones).
 
 | Jalon | Date | Ce qui est évalué | Points |
 |---|---|---|---|
-| Point de contrôle 1 | à compléter | Minimax, élagage alpha-bêta, fonction d'évaluation statique de base | 1 |
-| Point de contrôle 2 | à compléter | Parties en rouge et en noir contre le niveau 1, respect du temps, parties consécutives sans redémarrage | 2 |
-| Tournoi (dernière séance) | à compléter | Performance au tournoi, victoires contre les niveaux 2 et 3 du serveur | 4 (tournoi) + 2 (niveau 2) + 2 en bonus (niveau 3) |
-| Rapport | à compléter | Modalités données vers la fin de la session | 3 |
+| Point de contrôle 1 | 11 novembre 2026 | Minimax, élagage alpha-bêta, fonction d'évaluation statique de base | 1 |
+| Point de contrôle 2 | 25 novembre 2026 | Parties en rouge et en noir contre le niveau 1, respect du temps, parties consécutives sans redémarrage | 2 |
+| Tournoi (dernière séance) | 2 décembre 2026 | Performance au tournoi, victoires contre les niveaux 2 et 3 du serveur | 4 (tournoi) + 2 (niveau 2) + 2 en bonus (niveau 3) |
+| Remise du rapport | 7 décembre 2026 | Modalités données vers la fin de la session | 3 |
+
+Objectif suggéré : terminer la phase 0 (mise en place) avant la fin d'octobre, ce qui laisse environ deux semaines pour le point de contrôle 1.
 
 ## Architecture proposée
 
@@ -56,7 +58,7 @@ Les signatures retenues seront notées ici une fois la tâche S-04 terminée.
 |---|---|---|---|---|
 | [S-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/1) | Créer le dépôt GitHub, le README, la ROADMAP et les règles d'équipe | - | @DHMPROG | Terminé |
 | [S-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/2) | Chaque membre : cloner le dépôt, configurer l'IDE, compiler et connecter le client au serveur | S-01 | - | À faire |
-| [S-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/3) | Compléter la section Équipe du README et le numéro d'équipe (eqXXX) | S-01 | - | À faire |
+| [S-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/3) | Compléter la section Équipe du README et le numéro d'équipe (eq307) | S-01 | @DHMPROG | Terminé |
 | [S-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/4) | S'entendre sur l'architecture et les signatures des classes de base | S-01 | - | À faire |
 | [S-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/5) | Clarifier les règles ambiguës avec le serveur ou le chargé de laboratoire | S-02 | - | À faire |
 
@@ -94,7 +96,7 @@ Objectif : le programme est testé en rouge et en noir, respecte le temps allou�
 | [CP2-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/22) | Gestion des messages 4 (coup invalide) et 5 (fin de partie) | CP1-11 | - | À faire |
 | [CP2-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/23) | Enchaîner plusieurs parties sans redémarrer le client | CP1-11 | - | À faire |
 | [CP2-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/24) | Tests complets comme joueur rouge et comme joueur noir | CP2-02, CP2-05 | - | À faire |
-| [CP2-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/25) | Générer Client-eqXXX.jar et le valider sur une machine du laboratoire | CP1-11 | - | À faire |
+| [CP2-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/25) | Générer Client-eq307.jar et le valider sur une machine du laboratoire | CP1-11 | - | À faire |
 | [CP2-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/26) | Tests en mode batch contre le serveur niveau 1 | CP2-06 | - | À faire |
 | [CP2-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/27) | Préparer la démonstration du point de contrôle 2 | CP2-07, CP2-08 | - | À faire |
 
@@ -134,3 +136,4 @@ Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code 
 | Date | Membre(s) | Tâche | Description |
 |---|---|---|---|
 | 2026-10-21 | @DHMPROG | S-01 | Création du dépôt, du README, de la feuille de route et des règles d'équipe |
+| 2026-10-21 | @DHMPROG | S-03 | Section Équipe, numéro d'équipe eq307 et dates des échéances |

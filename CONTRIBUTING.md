@@ -86,7 +86,7 @@ Pour chaque remise (point de contrôle 1, point de contrôle 2, tournoi) :
 
 1. Vérifier que `main` est à jour et que toutes les tâches du jalon sont terminées.
 2. Créer un tag : `git tag cp1` (ou `cp2`, `tournoi`) puis `git push origin cp1`.
-3. Générer `Client-eqXXX.jar` à partir de ce tag (voir la section Compilation du README) et le tester avec `java -jar Client-eqXXX.jar`.
+3. Générer `Client-eq307.jar` à partir de ce tag (voir la section Compilation du README) et le tester avec `java -jar Client-eq307.jar`.
 4. Créer une release GitHub sur ce tag et y joindre le `.jar` remis.
 
 Ainsi, on sait toujours exactement quel code a été remis à chaque étape.
