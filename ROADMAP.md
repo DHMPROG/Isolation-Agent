@@ -1,0 +1,136 @@
+# Feuille de route
+
+Ce document découpe le laboratoire en tâches regroupées selon les points de contrôle de l'énoncé. Il sert à se répartir le travail et à garder une trace de qui a fait quoi.
+
+## Fonctionnement
+
+- Chaque tâche a un identifiant unique (par exemple `CP1-04`) et une issue GitHub du même nom. Le lien sur l'identifiant mène à l'issue.
+- **Prendre une tâche** : choisir une tâche « À faire » dont les dépendances sont terminées, s'assigner l'issue sur GitHub, puis inscrire son utilisateur GitHub dans la colonne Responsable et passer le statut à « En cours ».
+- **Terminer une tâche** : dans la pull request qui livre la tâche, passer le statut à « Terminé ». La pull request ferme l'issue (`Closes #numéro`).
+- Une tâche peut avoir plusieurs responsables (travail à deux) : les inscrire tous les deux.
+- Les détails (branches, commits, pull requests) sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
+
+| Statut | Signification |
+|---|---|
+| À faire | Personne n'a encore pris la tâche |
+| En cours | Au moins un membre est assigné et travaille sur la tâche |
+| En revue | Une pull request est ouverte et attend une relecture |
+| Terminé | La pull request est fusionnée dans `main` |
+| Bloqué | La tâche attend une dépendance ou une réponse (préciser dans l'issue) |
+
+Vues utiles sur GitHub :
+
+- [Tâches non assignées](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee)
+- [Tâches par jalon](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/milestones)
+- Tâches d'un membre : `is:issue assignee:UTILISATEUR` dans la recherche des issues.
+
+## Échéances
+
+Les dates exactes sont publiées sur Moodle. Les compléter ici dès qu'elles sont connues.
+
+| Jalon | Date | Ce qui est évalué | Points |
+|---|---|---|---|
+| Point de contrôle 1 | à compléter | Minimax, élagage alpha-bêta, fonction d'évaluation statique de base | 1 |
+| Point de contrôle 2 | à compléter | Parties en rouge et en noir contre le niveau 1, respect du temps, parties consécutives sans redémarrage | 2 |
+| Tournoi (dernière séance) | à compléter | Performance au tournoi, victoires contre les niveaux 2 et 3 du serveur | 4 (tournoi) + 2 (niveau 2) + 2 en bonus (niveau 3) |
+| Rapport | à compléter | Modalités données vers la fin de la session | 3 |
+
+## Architecture proposée
+
+Découper le client en classes indépendantes permet de travailler en parallèle dès que les signatures sont fixées (tâche S-04).
+
+| Classe | Responsabilité | Tâches |
+|---|---|---|
+| `Board` | Plateau, positions des pions, nombre de cases détruites, application et annulation d'un coup | CP1-01, CP1-03, T-06 |
+| `Move` | Coup (départ, arrivée, case détruite), conversion depuis et vers la notation `G1-E3-C12` | CP1-02 |
+| `MoveGenerator` | Génération des déplacements, des cases à détruire et des coups complets, validation d'un coup | CP1-04 à CP1-06, CP2-03, T-05 |
+| `Evaluator` | Fonctions d'évaluation (heuristiques) | CP1-08, T-02, T-03 |
+| `AlphaBeta` | Minimax, élagage alpha-bêta, approfondissement itératif, gestion du temps | CP1-09, CP1-10, CP2-01, CP2-02, T-01, T-04 |
+| `Client` | Boucle réseau : lit les messages du serveur et appelle l'IA | CP1-11, CP2-04, CP2-05 |
+
+Les signatures retenues seront notées ici une fois la tâche S-04 terminée.
+
+## Phase 0 - Mise en place
+
+| ID | Tâche | Dépend de | Responsable | Statut |
+|---|---|---|---|---|
+| [S-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/1) | Créer le dépôt GitHub, le README, la ROADMAP et les règles d'équipe | - | @DHMPROG | Terminé |
+| [S-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/2) | Chaque membre : cloner le dépôt, configurer l'IDE, compiler et connecter le client au serveur | S-01 | - | À faire |
+| [S-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/3) | Compléter la section Équipe du README et le numéro d'équipe (eqXXX) | S-01 | - | À faire |
+| [S-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/4) | S'entendre sur l'architecture et les signatures des classes de base | S-01 | - | À faire |
+| [S-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/5) | Clarifier les règles ambiguës avec le serveur ou le chargé de laboratoire | S-02 | - | À faire |
+
+## Phase 1 - Point de contrôle 1
+
+Objectif : démontrer un programme fonctionnel avec l'algorithme Minimax, l'élagage alpha-bêta et une fonction d'évaluation statique de base.
+
+| ID | Tâche | Dépend de | Responsable | Statut |
+|---|---|---|---|---|
+| [CP1-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/6) | Classe Board : plateau 12x12, lecture du plateau initial, positions des pions | S-04 | - | À faire |
+| [CP1-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/7) | Classe Move : lecture et écriture des coups, conversion notation et indices | S-04 | - | À faire |
+| [CP1-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/8) | Appliquer et annuler un coup sur le plateau (make / unmake) | CP1-01, CP1-02 | - | À faire |
+| [CP1-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/9) | Générateur de déplacements : 1 à 3 cases dans les 8 directions | CP1-01 | - | À faire |
+| [CP1-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/10) | Générateur des cases à détruire selon la phase de jeu | CP1-01 | - | À faire |
+| [CP1-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/11) | Générateur de coups complets (déplacement + destruction) | CP1-04, CP1-05 | - | À faire |
+| [CP1-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/12) | Tests du générateur de coups | CP1-06 | - | À faire |
+| [CP1-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/13) | Fonction d'évaluation statique de base | CP1-06 | - | À faire |
+| [CP1-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/14) | Algorithme Minimax à profondeur fixe | CP1-03, CP1-06, CP1-08 | - | À faire |
+| [CP1-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/15) | Élagage alpha-bêta | CP1-09 | - | À faire |
+| [CP1-11](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/16) | Intégration de l'IA dans Client.java | CP1-03, CP1-10 | - | À faire |
+| [CP1-12](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/17) | Affichage console du plateau pour le débogage | CP1-01 | - | À faire |
+| [CP1-13](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/18) | Préparer la démonstration du point de contrôle 1 | CP1-11 | - | À faire |
+
+Répartition suggérée pour travailler en parallèle après S-04 : une personne sur `Board` et `Move` (CP1-01 à CP1-03, CP1-12), une personne sur le générateur de coups (CP1-04 à CP1-07), une personne sur l'IA (CP1-08 à CP1-10, en commençant par l'évaluation et Minimax sur des squelettes), puis intégration commune (CP1-11).
+
+## Phase 2 - Point de contrôle 2
+
+Objectif : le programme est testé en rouge et en noir, respecte le temps alloué pour chaque coup (sinon les points peuvent être perdus) et joue plusieurs parties consécutives sans être redémarré.
+
+| ID | Tâche | Dépend de | Responsable | Statut |
+|---|---|---|---|---|
+| [CP2-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/19) | Gestion du temps par coup | CP1-10 | - | À faire |
+| [CP2-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/20) | Approfondissement itératif (iterative deepening) | CP2-01 | - | À faire |
+| [CP2-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/21) | Validation du coup reçu de l'adversaire | CP1-06 | - | À faire |
+| [CP2-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/22) | Gestion des messages 4 (coup invalide) et 5 (fin de partie) | CP1-11 | - | À faire |
+| [CP2-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/23) | Enchaîner plusieurs parties sans redémarrer le client | CP1-11 | - | À faire |
+| [CP2-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/24) | Tests complets comme joueur rouge et comme joueur noir | CP2-02, CP2-05 | - | À faire |
+| [CP2-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/25) | Générer Client-eqXXX.jar et le valider sur une machine du laboratoire | CP1-11 | - | À faire |
+| [CP2-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/26) | Tests en mode batch contre le serveur niveau 1 | CP2-06 | - | À faire |
+| [CP2-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/27) | Préparer la démonstration du point de contrôle 2 | CP2-07, CP2-08 | - | À faire |
+
+## Phase 3 - Performance et tournoi
+
+Objectif : battre le serveur au niveau 2 (2 points), au niveau 3 (bonus de 2 points) et obtenir la meilleure performance possible au tournoi (4 points). Chaque amélioration doit être validée en mode batch (T-07) avant d'être conservée.
+
+| ID | Tâche | Dépend de | Responsable | Statut |
+|---|---|---|---|---|
+| [T-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/28) | Ordonnancement des coups pour améliorer l'élagage | CP2-02 | - | À faire |
+| [T-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/29) | Heuristiques avancées | CP1-08 | - | À faire |
+| [T-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/30) | Détection de partition du plateau et fin de partie exacte | CP1-08 | - | À faire |
+| [T-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/31) | Table de transposition avec hachage de Zobrist | CP2-02 | - | À faire |
+| [T-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/32) | Réduire le facteur de branchement | CP1-06 | - | À faire |
+| [T-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/33) | Optimisation des structures de données | CP1-10 | - | À faire |
+| [T-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/34) | Procédure de comparaison de deux versions de l'IA | CP2-08 | - | À faire |
+| [T-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/35) | Battre le serveur au niveau 2 de façon fiable | T-01, T-02 | - | À faire |
+| [T-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/36) | Battre le serveur au niveau 3 (bonus) | T-08 | - | À faire |
+| [T-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/37) | Version finale pour le tournoi | T-08 | - | À faire |
+
+## Phase 4 - Rapport
+
+Objectif : rapport de laboratoire (3 points). Les modalités seront précisées par le chargé de laboratoire.
+
+| ID | Tâche | Dépend de | Responsable | Statut |
+|---|---|---|---|---|
+| [R-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/38) | Obtenir les modalités du rapport | - | - | À faire |
+| [R-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/39) | Rapport : architecture et structures de données | R-01 | - | À faire |
+| [R-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/40) | Rapport : algorithme de recherche et optimisations | R-01 | - | À faire |
+| [R-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/41) | Rapport : heuristiques et résultats des tests | R-01, T-07 | - | À faire |
+| [R-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/42) | Relecture finale et remise du rapport | R-02, R-03, R-04 | - | À faire |
+
+## Journal des contributions
+
+Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code ou les issues : séance de débogage en groupe, recherche, campagne de tests, résultats en mode batch, rédaction du rapport. Ce journal servira à rédiger la section du rapport sur la répartition du travail.
+
+| Date | Membre(s) | Tâche | Description |
+|---|---|---|---|
+| 2026-10-21 | @DHMPROG | S-01 | Création du dépôt, du README, de la feuille de route et des règles d'équipe |

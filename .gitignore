@@ -1,0 +1,23 @@
+# Fichiers compilés
+out/
+bin/
+build/
+target/
+*.class
+*.jar
+
+# Serveur de jeu fourni par le cours (à télécharger sur Moodle)
+isolation-win11/
+isolation-mac*/
+*.zip
+
+# Fichiers parasites des archives et des systèmes
+__MACOSX/
+.DS_Store
+Thumbs.db
+
+# Configuration locale des IDE
+.idea/
+*.iml
+*.iws
+.vscode/
