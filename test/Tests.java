@@ -13,6 +13,7 @@ class Tests {
         moveNotation();
         playUndo();
         destinations();
+        targets();
 
         System.out.println(failures == 0 ? "Tous les tests passent." : failures + " test(s) en échec.");
         if (failures > 0) System.exit(1);
@@ -46,6 +47,14 @@ class Tests {
         for (String d : destroyed)
             values[sq(d)] = Board.DESTROYED;
         return new Board(12, 12, Arrays.toString(values).replaceAll("[\\[\\],]", ""));
+    }
+
+    /** Les cases extra, plus n cases détruites dans les rangées 12 et 11 pour fixer la phase de jeu. */
+    static String[] filler(int n, String... extra) {
+        List<String> out = new ArrayList<>(List.of(extra));
+        for (int i = 0; i < n; i++)
+            out.add(Move.name(i, B12));
+        return out.toArray(new String[0]);
     }
 
     /** Plateau initial de l'énoncé : pion rouge en G1 (indice 138), pion noir en F12 (indice 5). */
@@ -127,5 +136,31 @@ class Tests {
                 "", "déplacements : pion isolé");
         checkSquares(MoveGenerator.destinations(board("A1", "B2", "A2", "B1"), RED),
                 "", "déplacements : pion isolé par le pion adverse");
+    }
+
+    /** Cases que le rouge peut détruire autour du pion noir. */
+    static void targets() {
+        final int BLACK = GameConnection.BLACK;
+        String dist1 = "E7 F7 G7 E6 G6 E5 F5 G5", dist2 = "D8 F8 H8 D6 H6 D4 F4 H4";
+        String dist3 = "C9 F9 I9 C6 I6 C3 F3 I3";
+
+        checkSquares(MoveGenerator.targets(board("L1", "F6"), BLACK), dist3, "destruction : figure 3 (a)");
+        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(9)), BLACK), dist3, "destruction : 9 cases, phase 1");
+        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(10)), BLACK), dist2, "destruction : figure 3 (b)");
+        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(19)), BLACK), dist2, "destruction : 19 cases, phase 2");
+        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(20)), BLACK), dist1 + " " + dist2,
+                "destruction : figure 3 (c)");
+
+        checkSquares(MoveGenerator.targets(board("F9", "F6", "C9", "I3"), BLACK), "F3 I9 C6 I6 C3",
+                "destruction : cases occupées ou détruites exclues");
+        checkSquares(MoveGenerator.targets(board("L1", "F6", dist3.split(" ")), BLACK), dist2,
+                "destruction : phase 1, repli sur la distance 2");
+        checkSquares(MoveGenerator.targets(board("L1", "A1"), BLACK), "A4 D4 D1", "destruction : pion adverse dans un coin");
+        checkSquares(MoveGenerator.targets(board("L1", "A1", "A4", "D4", "D1", "A3", "C3", "C1"), BLACK), "A2 B2 B1",
+                "destruction : phase 1, repli sur la distance 1");
+        checkSquares(MoveGenerator.targets(board("L1", "A1", filler(10, "A3", "C3", "C1")), BLACK), "A2 B2 B1",
+                "destruction : phase 2, repli sur la distance 1");
+        checkSquares(MoveGenerator.targets(board("L1", "F6", "F7"), BLACK), dist3,
+                "destruction : une case détruite entre les deux ne bloque pas la cible");
     }
 }

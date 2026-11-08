@@ -108,7 +108,7 @@ Objectif : démontrer un programme fonctionnel avec l'algorithme Minimax, l'éla
 | [CP1-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/7) | Classe Move : lecture et écriture des coups, conversion notation et indices | S-04 | @DHMPROG | Terminé |
 | [CP1-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/8) | Appliquer et annuler un coup sur le plateau (make / unmake) | CP1-01, CP1-02 | @DHMPROG | Terminé |
 | [CP1-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/9) | Générateur de déplacements : 1 à 3 cases dans les 8 directions | CP1-01 | @DHMPROG | Terminé |
-| [CP1-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/10) | Générateur des cases à détruire selon la phase de jeu | CP1-01 | - | À faire |
+| [CP1-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/10) | Générateur des cases à détruire selon la phase de jeu | CP1-01 | @DHMPROG | Terminé |
 | [CP1-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/11) | Générateur de coups complets (déplacement + destruction) | CP1-04, CP1-05 | - | À faire |
 | [CP1-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/12) | Tests du générateur de coups | CP1-06 | - | À faire |
 | [CP1-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/13) | Fonction d'évaluation statique de base | CP1-06 | - | À faire |

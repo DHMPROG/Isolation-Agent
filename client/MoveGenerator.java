@@ -29,8 +29,31 @@ final class MoveGenerator {
         return Arrays.copyOf(out, n);
     }
 
+    /**
+     * Cases destructibles autour du pion de opponent, selon le nombre de cases déjà détruites :
+     * moins de 10 : distance 3, sinon 2, sinon 1 ; de 10 à 19 : distance 2, sinon 1 ; 20 et plus : 1 ou 2.
+     */
     static int[] targets(Board b, int opponent) {
-        throw new UnsupportedOperationException("À implémenter (CP1-05)");
+        if (b.destroyed >= 20)
+            return freeSquares(b, b.pawn[opponent], 1, 2);
+        int[] out = {};
+        for (int dist = b.destroyed < 10 ? 3 : 2; dist >= 1 && out.length == 0; dist--)
+            out = freeSquares(b, b.pawn[opponent], dist, dist);
+        return out;
+    }
+
+    /** Cases libres situées de min à max cases de square en ligne droite, dans les 8 directions. */
+    private static int[] freeSquares(Board b, int square, int min, int max) {
+        int[] out = new int[16];
+        int n = 0;
+        for (int dir = 0; dir < 8; dir++) {
+            for (int dist = min; dist <= max; dist++) {
+                int sq = step(b, square, dir, dist);
+                if (sq >= 0 && b.cells[sq] == Board.EMPTY)
+                    out[n++] = sq;
+            }
+        }
+        return Arrays.copyOf(out, n);
     }
 
     static List<Move> moves(Board b, int player) {
