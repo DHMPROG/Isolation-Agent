@@ -1,14 +1,21 @@
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
 /**
- * Démonstration en direct : deux joueurs se connectent au serveur (un rouge, un noir) et jouent des coups valides
- * choisis au hasard parmi ceux de {@link MoveGenerator}, avec une pause entre les coups pour suivre la partie dans la
- * fenêtre du serveur. Chaque coup est aussi affiché dans la console.
+ * Démonstration en direct : des joueurs se connectent au serveur et jouent des coups valides choisis au hasard parmi
+ * ceux de {@link MoveGenerator}, avec une pause entre les coups pour suivre la partie dans la fenêtre du serveur.
+ * Chaque coup est aussi affiché dans la console.
  *
- * <p>Dans le serveur, mettre les deux joueurs sur {@code Réseau} et cliquer sur Start avant de lancer
- * {@code java Build.java demo [pause en ms]}. Le serveur peut enchaîner plusieurs parties (mode batch).
+ * <p>Deux façons de jouer, à configurer dans le serveur avant de cliquer sur Start :
+ * <ul>
+ *   <li>{@code java Build.java demo [pause en ms]} : les deux joueurs sur {@code Réseau}, la démo joue les deux
+ *       couleurs ;</li>
+ *   <li>{@code java Build.java demo [pause en ms] --solo} : un seul joueur sur {@code Réseau}, que la démo joue ;
+ *       l'autre est {@code Humain} (on joue à la souris dans le serveur) ou {@code Ordinateur}.</li>
+ * </ul>
+ * Le serveur peut enchaîner plusieurs parties (mode batch).
  *
  * <p>Chaque joueur est un petit client complet : il lit le plateau reçu, applique le coup adverse et le sien, et
  * enchaîne les parties sans redémarrer. C'est le même déroulement que devra suivre {@code Client} (CP1-11).
@@ -16,20 +23,25 @@ import java.util.Random;
 class Demo {
 
     /**
-     * Lance les deux joueurs et attend la fin de leurs parties.
+     * Lance un ou deux joueurs et attend la fin de leurs parties.
      *
-     * @param args pause entre les coups, en millisecondes (500 par défaut)
+     * @param args pause entre les coups, en millisecondes (500 par défaut), et {@code --solo} pour un seul joueur
      * @throws InterruptedException si l'attente des joueurs est interrompue
      */
     public static void main(String[] args) throws InterruptedException {
-        long pause = args.length > 0 ? Long.parseLong(args[0]) : 500;
-        Thread first = new Thread(() -> play(pause));
-        Thread second = new Thread(() -> play(pause));
-        first.start();
-        Thread.sleep(300); // le premier connecté joue les rouges
-        second.start();
-        first.join();
-        second.join();
+        List<String> options = List.of(args);
+        long pause = options.stream().filter(a -> a.matches("\\d+")).findFirst().map(Long::parseLong).orElse(500L);
+        int count = options.contains("--solo") ? 1 : 2;
+
+        List<Thread> players = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            Thread player = new Thread(() -> play(pause));
+            player.start();
+            players.add(player);
+            Thread.sleep(300); // le premier connecté joue les rouges quand les deux joueurs sont sur Réseau
+        }
+        for (Thread player : players)
+            player.join();
     }
 
     /**
@@ -44,7 +56,10 @@ class Demo {
             Board board = null;
             for (GameConnection.Message message; (message = connection.readMessage()) != null; ) {
                 switch (message.getCommand()) {
-                    case GameConnection.GAME_INFO -> game = connection.parseGameInfo(message);
+                    case GameConnection.GAME_INFO -> {
+                        game = connection.parseGameInfo(message);
+                        System.out.println("Nouvelle partie : la démo joue les " + color(game) + "s.");
+                    }
                     case GameConnection.PLAY_RED, GameConnection.PLAY_BLACK -> {
                         board = new Board(game.getCols(), game.getRows(), message.getData());
                         if (message.getCommand() == GameConnection.PLAY_RED) // le rouge joue dès le plateau reçu
@@ -66,7 +81,7 @@ class Demo {
             }
         } catch (IOException e) {
             System.out.println("Connexion au serveur impossible (" + e.getMessage() + "). Dans le serveur, mettre les "
-                    + "deux joueurs sur Réseau et cliquer sur Start avant de lancer la démo.");
+                    + "deux joueurs sur Réseau (ou un seul avec --solo) et cliquer sur Start avant de lancer la démo.");
         }
     }
 

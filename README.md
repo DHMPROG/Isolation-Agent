@@ -155,6 +155,7 @@ Depuis la racine du dépôt, avec un JDK 17 ou plus récent (aucun autre outil �
 | `java Build.java jar` | Génère `Client-eq307.jar` |
 | `java Build.java run [hote] [port]` | Génère `Client-eq307.jar` puis lance le client |
 | `java Build.java demo [pause en ms]` | Fait jouer deux joueurs au hasard contre le serveur, pour suivre les coups en direct |
+| `java Build.java demo [pause en ms] --solo` | Un seul joueur au hasard, contre un humain ou l'ordinateur du serveur |
 
 `Build.java` joue le rôle des scripts d'un `package.json`. Il appelle `javac` et `jar` directement depuis le JDK, donc la commande `jar` n'a pas besoin d'être dans le `PATH` (elle n'y est souvent pas sous Windows). Chaque commande se termine avec le code 1 en cas d'échec.
 
@@ -193,13 +194,17 @@ Lors d'une partie entre deux joueurs réseau, le client connecté depuis le plus
 
 ### Voir une partie en direct
 
-`java Build.java demo` connecte deux joueurs au serveur, un rouge et un noir, qui jouent des coups valides choisis au hasard parmi ceux de `MoveGenerator`. Une pause entre les coups (500 ms par défaut) permet de suivre la partie coup par coup dans la fenêtre du serveur, et la console affiche chaque coup avec le nombre de coups possibles et de cases détruites.
+`java Build.java demo` connecte un ou deux joueurs au serveur, qui jouent des coups valides choisis au hasard parmi ceux de `MoveGenerator`. Une pause entre les coups (500 ms par défaut) permet de suivre la partie coup par coup dans la fenêtre du serveur, et la console affiche chaque coup avec le nombre de coups possibles et de cases détruites.
 
-1. Dans `BoardGame.exe`, mettre les deux joueurs sur `Réseau`, choisir le nombre de parties, puis cliquer sur `Start`.
-2. Lancer `java Build.java demo`, ou `java Build.java demo 1500` pour ralentir.
+1. Dans `BoardGame.exe`, choisir les joueurs et le nombre de parties, puis cliquer sur `Start` :
+   - les deux joueurs sur `Réseau` : la démo joue les deux couleurs ;
+   - un seul joueur sur `Réseau` et l'autre sur `Humain` (on joue à la souris dans le serveur) ou `Ordinateur` (niveau 1, 2 ou 3) : la démo joue la couleur du joueur `Réseau`.
+2. Lancer `java Build.java demo` (deux joueurs Réseau) ou `java Build.java demo --solo` (un seul). Ajouter une pause en millisecondes pour ralentir, par exemple `java Build.java demo 1500 --solo`.
 3. À la fin des parties, arrêter la démo avec Ctrl+C.
 
-La pause est limitée à la moitié du temps par coup du serveur, pour ne jamais perdre au temps. `test/Demo.java` suit déjà le déroulement que devra avoir `Client` (CP1-11) : lecture du plateau, application du coup adverse puis du sien, parties enchaînées sans redémarrer. Il suffira d'y remplacer le hasard par `AlphaBeta.bestMove` pour voir l'IA jouer contre elle-même.
+Le serveur fourni par le cours plante parfois (erreur dans `Qt6Core.dll`) quand des clients se déconnectent brusquement, surtout les deux joueurs à la fois : il suffit alors de le relancer.
+
+La pause est limitée à la moitié du temps par coup du serveur, pour ne jamais perdre au temps. `test/Demo.java` suit déjà le déroulement que devra avoir `Client` (CP1-11) : lecture du plateau, application du coup adverse puis du sien, parties enchaînées sans redémarrer. Il suffira d'y remplacer le hasard par `AlphaBeta.bestMove` pour voir l'IA jouer contre elle-même ou contre l'ordinateur du serveur.
 
 Pour évaluer une modification de l'IA, utiliser le mode batch : régler le nombre de parties avant de démarrer. Le serveur enchaîne les parties et affiche le nombre de victoires de chaque couleur et de parties nulles. Une seule partie ne permet pas de conclure, il faut comparer sur un nombre suffisant de parties, en jouant les deux couleurs.
 

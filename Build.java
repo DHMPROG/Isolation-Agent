@@ -17,6 +17,7 @@ import java.util.stream.Stream;
  * java Build.java jar                génère Client-eq307.jar
  * java Build.java run [hote] [port]  génère Client-eq307.jar puis lance le client
  * java Build.java demo [pause en ms]  deux joueurs au hasard contre le serveur, pour suivre les coups en direct
+ * java Build.java demo --solo         un seul joueur, contre un humain ou l'ordinateur du serveur
  * </pre>
  *
  * <p>javac et jar sont appelés par l'API {@link ToolProvider} du JDK : la commande jar n'a donc pas besoin d'être
@@ -31,7 +32,7 @@ public class Build {
      * Exécute la commande demandée et termine avec son code de sortie.
      *
      * @param args la commande (test, jar, run ou demo), suivie des arguments transmis aux tests (--debug,
-     *             --plateaux), au client (hôte et port) ou à la démo (pause entre les coups)
+     *             --plateaux), au client (hôte et port) ou à la démo (pause entre les coups, --solo)
      * @throws Exception si un fichier ne peut pas être lu ou écrit, ou si le processus lancé est interrompu
      */
     public static void main(String[] args) throws Exception {
@@ -49,7 +50,7 @@ public class Build {
             }
             default -> {
                 System.out.println("Usage : java Build.java test [--debug] [--plateaux] | jar | run [hote] [port]"
-                        + " | demo [pause en ms]");
+                        + " | demo [pause en ms] [--solo]");
                 System.exit(task.isEmpty() ? 0 : 1);
             }
         }
