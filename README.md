@@ -104,7 +104,7 @@ Valeurs des cases du plateau :
 | 3 | Pion noir |
 | 5 | Pion rouge |
 
-Le plateau est transmis ligne par ligne en commençant par la rangée 12 (haut du plateau). Dans `Client.java`, la case lue est stockée dans `board[x][y]`, où `x` est la colonne (`0` = `A`) et `y` l'indice de ligne dans le message (`0` = rangée 12, donc rangée = 12 - y).
+Le plateau est transmis ligne par ligne en commençant par la rangée 12 (haut du plateau). La classe `Board` conserve les cases dans l'ordre du message : la case de la colonne `x` (`0` = `A`) et de la ligne `y` (`0` = rangée 12, donc rangée = 12 - y) est à l'indice `y * 12 + x` de `Board.cells`.
 
 Un coup est composé de trois cases : départ, arrivée, case détruite. Le serveur accepte les formats `G1-E3-C12` et `G1E3C12`. Quand le client joue les rouges, le premier message `3` contient le coup factice `A8-A8`, puisque l'adversaire n'a pas encore joué.
 
@@ -112,12 +112,14 @@ Un coup est composé de trois cases : départ, arrivée, case détruite. Le serv
 
 - `client/Client.java` : point d'entrée (`main`). Exemple d'utilisation de `GameConnection` à modifier pour intégrer l'IA.
 - `client/GameConnection.java` : gestion du protocole réseau, fournie par le cours. Ne devrait pas avoir à être modifiée.
+- `client/Board.java`, `Move.java`, `MoveGenerator.java`, `Evaluator.java`, `AlphaBeta.java` : moteur de jeu et IA.
+- `test/Tests.java` : tests du moteur de jeu.
 - `isolation.pdf` : énoncé du laboratoire.
 - `ROADMAP.md` : tâches par point de contrôle, responsables et journal des contributions.
 - `CONTRIBUTING.md` : règles de travail en équipe.
 - `.github/` : gabarits d'issues et de pull requests.
 
-L'architecture prévue pour l'IA (classes `Board`, `Move`, `MoveGenerator`, `Evaluator`, `AlphaBeta`) est décrite dans [ROADMAP.md](ROADMAP.md#architecture-proposée).
+L'architecture et les signatures de ces classes sont décrites dans [ROADMAP.md](ROADMAP.md#architecture-proposée).
 
 ## Installation
 
@@ -151,6 +153,17 @@ L'option `--release 17` garantit que le `.jar` s'exécute aussi sur une machine 
 Sous Windows, la commande `jar` n'est pas toujours dans le `PATH`. Elle se trouve dans le dossier `bin` du JDK, par exemple `"C:\Program Files\Java\jdk-26.0.1\bin\jar.exe"`. Il est aussi possible de générer le `.jar` depuis IntelliJ (`File > Project Structure > Artifacts > + > JAR > From modules with dependencies`, classe principale `Client`).
 
 Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un point de contrôle ou pour le tournoi est publié dans une release GitHub (voir [CONTRIBUTING.md](CONTRIBUTING.md#7-versions-remises)).
+
+## Tests
+
+Les tests du moteur de jeu sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Depuis la racine du dépôt :
+
+```sh
+javac -encoding UTF-8 --release 17 -d build client/*.java test/*.java
+java -cp build Tests
+```
+
+Le programme affiche chaque test en échec et se termine avec le code 1 s'il y en a au moins un. Les tests sont compilés dans `build/` pour ne pas se retrouver dans le `.jar`. Dans IntelliJ, marquer le dossier `test` comme `Test Sources Root` puis exécuter la méthode `main` de `Tests`.
 
 ## Tester contre le serveur
 

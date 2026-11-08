@@ -5,7 +5,7 @@ class Client {
     public static void main(String[] args) {
         String host = args.length >= 1 ? args[0] : "localhost";
         int port = args.length >= 2 ? Integer.parseInt(args[1]) : 8888;
-        int[][] board = null;
+        Board board = null;
 
         
         try (GameConnection connection = new GameConnection(host, port);
@@ -33,17 +33,10 @@ class Client {
                             + "\n  Plateau : " + game.getRows() + " x " + game.getCols()
                             + "\n  Temps maximal par coup : "
                             + game.getMaxMoveTime() + " ms");
-
-
-                        board = new int[game.getCols()][game.getRows()];
                         break;
 
                     case GameConnection.PLAY_RED:
-                         readBoard(
-                                message.getData(),
-                                board,
-                                game.getRows(),
-                                game.getCols());
+                        board = new Board(game.getCols(), game.getRows(), message.getData());
 
                         System.out.println(
                                 "Nouvelle partie! Vous jouez rouge.");
@@ -55,11 +48,7 @@ class Client {
                         break;
 
                     case GameConnection.PLAY_BLACK:
-                        readBoard(
-                                message.getData(),
-                                board,
-                                game.getRows(),
-                                game.getCols());
+                        board = new Board(game.getCols(), game.getRows(), message.getData());
 
                         System.out.println("Nouvelle partie! Vous jouez noir.");
 
@@ -102,29 +91,6 @@ class Client {
 
         } catch (IOException | IllegalArgumentException e) {
             System.out.println("Erreur réseau : " + e.getMessage());
-        }
-    }
-
-    private static void readBoard(
-            String data,
-            int[][] board,
-            int rows,
-            int cols) {
-
-        String[] values =
-                data.trim().split("\\s+");
-
-        if (values.length != rows * cols)
-            throw new IllegalArgumentException(
-                    "Invalid board received.");
-
-        int index = 0;
-
-        for (int y = 0; y < rows; y++) {
-            for (int x = 0; x < cols; x++) {
-                board[x][y] =
-                        Integer.parseInt(values[index++]);
-            }
         }
     }
 }
