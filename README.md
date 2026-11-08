@@ -120,6 +120,7 @@ L'énoncé indique que le rouge reçoit le coup factice `3 A8-A8` avant son prem
 - `client/GameConnection.java` : gestion du protocole réseau, fournie par le cours. Ne devrait pas avoir à être modifiée.
 - `client/Board.java`, `Move.java`, `MoveGenerator.java`, `Evaluator.java`, `AlphaBeta.java` : moteur de jeu et IA.
 - `test/Tests.java` : tests du moteur de jeu.
+- `Build.java` : commandes du projet (tests, génération du `.jar`, lancement du client).
 - `isolation.pdf` : énoncé du laboratoire.
 - `ROADMAP.md` : tâches par point de contrôle, responsables et journal des contributions.
 - `CONTRIBUTING.md` : règles de travail en équipe.
@@ -144,39 +145,34 @@ La configuration de l'IDE (`.idea/`, `*.iml`) n'est pas versionnée afin d'évit
 
 ## Compilation et exécution
 
-Depuis la racine du dépôt :
+Depuis la racine du dépôt, avec un JDK 17 ou plus récent (aucun autre outil à installer) :
 
-```sh
-javac -encoding UTF-8 --release 17 -d out client/*.java
-jar --create --file Client-eq307.jar --main-class Client -C out .
-java -jar Client-eq307.jar [hote] [port]
-```
+| Commande | Effet |
+|---|---|
+| `java Build.java test` | Compile et lance les tests |
+| `java Build.java jar` | Génère `Client-eq307.jar` |
+| `java Build.java run [hote] [port]` | Génère `Client-eq307.jar` puis lance le client |
 
-Par défaut, le client se connecte à `localhost` sur le port `8888`.
+`Build.java` joue le rôle des scripts d'un `package.json`. Il appelle `javac` et `jar` directement depuis le JDK, donc la commande `jar` n'a pas besoin d'être dans le `PATH` (elle n'y est souvent pas sous Windows). Chaque commande se termine avec le code 1 en cas d'échec.
 
-L'option `--release 17` garantit que le `.jar` s'exécute aussi sur une machine du laboratoire équipée d'une version de Java plus ancienne que celle utilisée pour compiler.
+Par défaut, le client se connecte à `localhost` sur le port `8888`. Une fois le `.jar` généré, `java -jar Client-eq307.jar [hote] [port]` le lance directement, comme lors de la correction.
 
-Sous Windows, la commande `jar` n'est pas toujours dans le `PATH`. Elle se trouve dans le dossier `bin` du JDK, par exemple `"C:\Program Files\Java\jdk-26.0.1\bin\jar.exe"`. Il est aussi possible de générer le `.jar` depuis IntelliJ (`File > Project Structure > Artifacts > + > JAR > From modules with dependencies`, classe principale `Client`).
+La compilation utilise l'option `--release 17` : le `.jar` s'exécute aussi sur une machine du laboratoire équipée de Java 17, même s'il a été compilé avec une version plus récente.
 
 Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un point de contrôle ou pour le tournoi est publié dans une release GitHub (voir [CONTRIBUTING.md](CONTRIBUTING.md#7-versions-remises)).
 
 ## Tests
 
-Les tests du moteur de jeu sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Depuis la racine du dépôt :
+Les tests du moteur de jeu sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Pour les lancer : `java Build.java test`.
 
-```sh
-javac -encoding UTF-8 --release 17 -d build client/*.java test/*.java
-java -cp build Tests
-```
-
-Le programme affiche chaque test en échec et se termine avec le code 1 s'il y en a au moins un. Les tests sont compilés dans `build/` pour ne pas se retrouver dans le `.jar`. Dans IntelliJ, marquer le dossier `test` comme `Test Sources Root` puis exécuter la méthode `main` de `Tests`.
+Chaque test en échec est affiché, et la commande se termine avec le code 1 s'il y en a au moins un. Les tests sont compilés dans `build/`, séparément de `out/`, pour ne pas se retrouver dans le `.jar`. Dans IntelliJ, marquer le dossier `test` comme `Test Sources Root` puis exécuter la méthode `main` de `Tests`.
 
 ## Tester contre le serveur
 
 1. Lancer `isolation-win11/boardgame/BoardGame.exe`.
 2. Choisir `Réseau` pour le joueur que doit incarner le client et `Ordinateur` (niveau 1, 2 ou 3) pour l'autre.
 3. Vérifier le port (8888 par défaut) puis cliquer sur `Start`.
-4. Lancer le client : `java -jar Client-eq307.jar`.
+4. Lancer le client : `java Build.java run` (ou `java -jar Client-eq307.jar` si le `.jar` est déjà généré).
 
 Lors d'une partie entre deux joueurs réseau, le client connecté depuis le plus longtemps joue les rouges.
 
