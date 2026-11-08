@@ -1,13 +1,25 @@
 import java.util.*;
 
-/** Tests du moteur de jeu, sans dépendance externe. Exécution : voir la section Tests du README. */
+/**
+ * Tests du moteur de jeu (Board, Move, MoveGenerator), sans bibliothèque externe ni serveur.
+ * Exécution : voir la section Tests du README.
+ *
+ * <p>Les positions sont décrites en notation ("G1") sur un plateau 12 x 12. Chaque test affiche un message
+ * commençant par « ÉCHEC » quand une vérification échoue.
+ */
 class Tests {
 
+    /** Nombre de vérifications en échec depuis le début de l'exécution. */
     static int failures;
 
     /** Plateau 12 x 12 servant seulement aux conversions entre notation et indices. */
     static final Board B12 = new Board(12, 12, "5 3" + " 0".repeat(142));
 
+    /**
+     * Exécute tous les tests.
+     *
+     * @param args inutilisé
+     */
     public static void main(String[] args) {
         boardReading();
         moveNotation();
@@ -18,9 +30,15 @@ class Tests {
         randomGames();
 
         System.out.println(failures == 0 ? "Tous les tests passent." : failures + " test(s) en échec.");
-        if (failures > 0) System.exit(1);
+        if (failures > 0) System.exit(1); // code de sortie 1 : utilisable dans un script
     }
 
+    /**
+     * Enregistre une vérification.
+     *
+     * @param ok   résultat de la vérification
+     * @param what description affichée si la vérification échoue
+     */
     static void check(boolean ok, String what) {
         if (!ok) {
             failures++;
@@ -28,11 +46,23 @@ class Tests {
         }
     }
 
+    /**
+     * Indice d'une case sur le plateau 12 x 12.
+     *
+     * @param name nom de la case, par exemple "G1"
+     * @return l'indice de la case
+     */
     static int sq(String name) {
         return Move.square(name, B12);
     }
 
-    /** Vérifie que squares contient exactement les cases de expected (notation séparée par des espaces). */
+    /**
+     * Vérifie qu'un tableau de cases contient exactement les cases attendues, sans doublon.
+     *
+     * @param squares  indices des cases obtenues
+     * @param expected noms des cases attendues, séparés par des espaces (l'ordre n'a pas d'importance)
+     * @param what     description du test
+     */
     static void checkSquares(int[] squares, String expected, String what) {
         Set<String> got = new TreeSet<>();
         for (int s : squares)
@@ -41,7 +71,12 @@ class Tests {
         check(got.equals(want) && got.size() == squares.length, what + " : attendu " + want + ", obtenu " + got);
     }
 
-    /** Notation des coups, pour comparer des ensembles de coups. */
+    /**
+     * Notation des coups, pour comparer des ensembles de coups.
+     *
+     * @param moves coups sur le plateau 12 x 12
+     * @return les coups en notation "G1-E3-C12", triés
+     */
     static Set<String> notations(List<Move> moves) {
         Set<String> out = new TreeSet<>();
         for (Move m : moves)
@@ -49,7 +84,14 @@ class Tests {
         return out;
     }
 
-    /** Plateau 12 x 12 avec les pions et les cases détruites donnés en notation. */
+    /**
+     * Construit un plateau 12 x 12 comme s'il était reçu du serveur.
+     *
+     * @param red       case du pion rouge
+     * @param black     case du pion noir
+     * @param destroyed cases détruites
+     * @return le plateau
+     */
     static Board board(String red, String black, String... destroyed) {
         int[] values = new int[144];
         values[sq(red)] = Board.RED_PAWN;
@@ -59,7 +101,13 @@ class Tests {
         return new Board(12, 12, Arrays.toString(values).replaceAll("[\\[\\],]", ""));
     }
 
-    /** Les cases extra, plus n cases détruites dans les rangées 12 et 11 pour fixer la phase de jeu. */
+    /**
+     * Cases à détruire pour fixer la phase de jeu sans toucher au centre du plateau.
+     *
+     * @param n     nombre de cases prises dans les rangées 12 puis 11 (au plus 24)
+     * @param extra cases à ajouter à la liste
+     * @return les cases extra suivies des n cases de remplissage
+     */
     static String[] filler(int n, String... extra) {
         List<String> out = new ArrayList<>(List.of(extra));
         for (int i = 0; i < n; i++)
@@ -67,7 +115,7 @@ class Tests {
         return out.toArray(new String[0]);
     }
 
-    /** Plateau initial de l'énoncé : pion rouge en G1 (indice 138), pion noir en F12 (indice 5). */
+    /** Lecture du plateau (CP1-01) : positions de départ de l'énoncé, G1 (indice 138) et F12 (indice 5). */
     static void boardReading() {
         Board b = board("G1", "F12", "A12", "L1");
 
@@ -84,6 +132,7 @@ class Tests {
         }
     }
 
+    /** Lecture et écriture des coups (CP1-02) : formats acceptés, coup factice, aller-retour, coups invalides. */
     static void moveNotation() {
         Move m = new Move(138, 112, 2); // G1, E3, C12
         check(m.equals(Move.parse("G1-E3-C12", B12)), "notation : format G1-E3-C12");
@@ -105,6 +154,7 @@ class Tests {
         }
     }
 
+    /** Application et annulation des coups (CP1-03). */
     static void playUndo() {
         Board b = board("G1", "F12");
         int[] initial = b.cells.clone();
@@ -125,6 +175,7 @@ class Tests {
                 && b.pawn[GameConnection.BLACK] == sq("F12"), "undo : plateau initial retrouvé");
     }
 
+    /** Déplacements (CP1-04) : figures 2 (a) et 2 (b) de l'énoncé transposées autour de F6, coins, bords. */
     static void destinations() {
         final int RED = GameConnection.RED;
         checkSquares(MoveGenerator.destinations(board("F6", "L12"), RED),
@@ -149,7 +200,7 @@ class Tests {
                 "", "déplacements : pion isolé par le pion adverse");
     }
 
-    /** Cases que le rouge peut détruire autour du pion noir. */
+    /** Cases à détruire (CP1-05) : figure 3 de l'énoncé autour du pion noir en F6, limites de phase, replis. */
     static void targets() {
         final int BLACK = GameConnection.BLACK;
         String dist1 = "E7 F7 G7 E6 G6 E5 F5 G5", dist2 = "D8 F8 H8 D6 H6 D4 F4 H4";
@@ -175,6 +226,7 @@ class Tests {
                 "destruction : une case détruite entre les deux ne bloque pas la cible");
     }
 
+    /** Coups complets (CP1-06), dont une position vérifiée contre le serveur. */
     static void moves() {
         final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
 
@@ -198,7 +250,10 @@ class Tests {
         check(MoveGenerator.moves(board("A1", "L12", "A2", "B1", "B2"), RED).isEmpty(), "coups : pion isolé");
     }
 
-    /** Parties aléatoires complètes : chaque coup généré respecte les règles, puis undo ramène au plateau initial. */
+    /**
+     * Parties aléatoires complètes (CP1-07) : à chaque position, chaque coup généré respecte les règles ; à la fin,
+     * undo ramène au plateau initial. La graine est fixe pour que les résultats soient reproductibles.
+     */
     static void randomGames() {
         Random rnd = new Random(2026);
         int maxDestroyed = 0;

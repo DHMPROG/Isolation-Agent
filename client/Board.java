@@ -1,17 +1,46 @@
-/** Plateau et état de la partie. */
+/**
+ * Plateau de jeu et état de la partie : contenu des cases, position des deux pions et nombre de cases détruites.
+ *
+ * <p>Les cases sont rangées dans un tableau à une dimension, dans l'ordre où le serveur les transmet (rangée du haut
+ * en premier). Une case est donc désignée par un seul entier, son indice dans {@link #cells}. Ce choix évite de
+ * créer des objets pendant la recherche, où le plateau est consulté à chaque noeud.
+ *
+ * <p>La recherche ne copie jamais le plateau : elle applique un coup avec {@link #play(Move)}, explore la suite,
+ * puis revient en arrière avec {@link #undo(Move)}.
+ *
+ * <p>Dépendances : {@link GameConnection} pour l'indice de chaque joueur ({@code RED} = 0, {@code BLACK} = 1) et
+ * {@link Move} pour les coups.
+ */
 final class Board {
 
-    // Valeurs des cases transmises par le serveur
+    /** Valeurs des cases, identiques à celles du serveur : 0 libre, 1 détruite, 3 pion noir, 5 pion rouge. */
     static final int EMPTY = 0, DESTROYED = 1, BLACK_PAWN = 3, RED_PAWN = 5;
 
+    /** Nombre de colonnes (A, B, ...) et de rangées du plateau, reçus dans le message 0. */
     final int cols, rows;
-    /** Case (x, y) à l'indice y * cols + x, où y = 0 est la rangée du haut (rangée = rows - y). */
+
+    /**
+     * Contenu des cases. La case de la colonne x (0 = A) et de la ligne y (0 = rangée du haut) est à l'indice
+     * {@code y * cols + x} ; sa rangée dans la notation est {@code rows - y}. {@link Move#square} et
+     * {@link Move#name} font la conversion avec la notation "G1".
+     */
     final int[] cells;
-    /** Case du pion de chaque joueur, indexée par GameConnection.RED et GameConnection.BLACK. */
+
+    /** Indice de la case de chaque pion : {@code pawn[GameConnection.RED]} et {@code pawn[GameConnection.BLACK]}. */
     final int[] pawn = new int[2];
+
+    /** Nombre de cases détruites, y compris celles du plateau initial. Il détermine la phase de jeu. */
     int destroyed;
 
-    /** data : les valeurs des cases reçues avec les messages 1 et 2. */
+    /**
+     * Construit le plateau à partir des valeurs reçues avec le message 1 ou 2.
+     *
+     * @param cols nombre de colonnes, reçu dans le message 0
+     * @param rows nombre de rangées, reçu dans le message 0
+     * @param data les {@code cols * rows} valeurs des cases séparées par des espaces, rangée du haut en premier
+     * @throws IllegalArgumentException si le nombre de valeurs est incorrect, si une valeur n'est pas un entier ou
+     *                                  est inconnue, ou si un des deux pions est absent
+     */
     Board(int cols, int rows, String data) {
         this.cols = cols;
         this.rows = rows;
@@ -35,20 +64,35 @@ final class Board {
             throw new IllegalArgumentException("Pion manquant sur le plateau reçu.");
     }
 
-    /** Applique m, qui doit être valide (généré par MoveGenerator ou vérifié) : déplace le pion, puis détruit une case. */
+    /**
+     * Applique un coup : déplace le pion qui se trouve sur la case de départ, puis détruit une case.
+     * Le coup n'est pas vérifié, pour rester rapide pendant la recherche.
+     *
+     * @param m coup valide, produit par {@link MoveGenerator#moves} ou vérifié au préalable
+     */
     void play(Move m) {
         movePawn(m.from(), m.to());
         cells[m.destroy()] = DESTROYED;
         destroyed++;
     }
 
-    /** Annule m, qui doit être le dernier coup appliqué. */
+    /**
+     * Annule un coup et remet le plateau exactement dans son état précédent.
+     *
+     * @param m le dernier coup appliqué avec {@link #play(Move)} et pas encore annulé
+     */
     void undo(Move m) {
         cells[m.destroy()] = EMPTY;
         destroyed--;
         movePawn(m.to(), m.from());
     }
 
+    /**
+     * Déplace le pion présent sur une case vers une autre et met à jour sa position dans {@link #pawn}.
+     *
+     * @param from case occupée par un pion
+     * @param to   case libre où poser le pion
+     */
     private void movePawn(int from, int to) {
         int piece = cells[from];
         cells[from] = EMPTY;
