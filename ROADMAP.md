@@ -93,10 +93,10 @@ final class AlphaBeta {
 | ID | Tâche | Dépend de | Responsable | Statut |
 |---|---|---|---|---|
 | [S-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/1) | Créer le dépôt GitHub, le README, la ROADMAP et les règles d'équipe | - | @DHMPROG | Terminé |
-| [S-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/2) | Chaque membre : cloner le dépôt, configurer l'IDE, compiler et connecter le client au serveur | S-01 | - | À faire |
+| [S-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/2) | Chaque membre : cloner le dépôt, configurer l'IDE, compiler et connecter le client au serveur | S-01 | @DHMPROG | En cours (1 membre sur 3) |
 | [S-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/3) | Compléter la section Équipe du README et le numéro d'équipe (eq307) | S-01 | @DHMPROG | Terminé |
 | [S-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/4) | S'entendre sur l'architecture et les signatures des classes de base | S-01 | @DHMPROG | Terminé |
-| [S-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/5) | Clarifier les règles ambiguës avec le serveur ou le chargé de laboratoire | S-02 | - | À faire |
+| [S-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/5) | Clarifier les règles ambiguës avec le serveur ou le chargé de laboratoire | S-02 | @DHMPROG | Terminé |
 
 ## Phase 1 - Point de contrôle 1
 
@@ -174,3 +174,5 @@ Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code 
 | 2026-10-21 | @DHMPROG | S-01 | Création du dépôt, du README, de la feuille de route et des règles d'équipe |
 | 2026-10-21 | @DHMPROG | S-03 | Section Équipe, numéro d'équipe eq307 et dates des échéances |
 | 2026-11-08 | @DHMPROG | S-04 | Signatures des classes de base et squelettes dans `client/` |
+| 2026-11-08 | @DHMPROG | S-02 | Client compilé, `Client-eq307.jar` généré et premier coup joué à la console contre le serveur (niveau 1) |
+| 2026-11-08 | @DHMPROG | S-05 | Règles ambiguës tranchées en faisant jouer deux clients Réseau l'un contre l'autre (près de 300 parties, voir README) |

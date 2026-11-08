@@ -73,14 +73,18 @@ Le but est d'isoler l'adversaire. Le premier joueur qui ne peut plus déplacer s
 - Jouer plusieurs parties consécutives sans être redémarré.
 - S'exécuter avec la commande `java -jar Client-eq307.jar`. Toute non-conformité du nom ou de l'exécution peut coûter jusqu'à la totalité des points.
 
-### Points à clarifier
+### Règles vérifiées contre le serveur
 
-Ces cas ne sont pas décrits explicitement dans l'énoncé. Ils sont à vérifier avec le serveur ou auprès du chargé de laboratoire (tâche S-05 de la feuille de route).
+Ces cas ne sont pas décrits explicitement dans l'énoncé. Ils ont été tranchés le 8 novembre 2026 (tâche S-05) en faisant jouer deux clients Réseau l'un contre l'autre sur le serveur, pendant près de 300 parties : tous les coups produits par `MoveGenerator` ont été acceptés, et des dizaines de milliers de coups hors générateur ont été refusés (message 4).
 
-- Le pion adverse bloque-t-il le déplacement comme une case détruite ?
-- Une case à détruire doit-elle être « visible » depuis le pion adverse (aucune case détruite entre les deux), ou la distance suffit-elle ?
-- Le nombre de cases détruites qui détermine la phase est-il compté avant le coup en cours ?
-- Que se passe-t-il si un joueur peut se déplacer mais qu'aucune case n'est destructible ?
+- **Le pion adverse bloque le déplacement** comme une case détruite : on ne peut ni le traverser ni s'y arrêter.
+- **Aucune ligne de vue n'est exigée** pour détruire : une case à la bonne distance peut être détruite même si une case détruite ou un pion se trouve entre elle et le pion adverse.
+- **La phase dépend du nombre de cases détruites avant le coup en cours** : avec 9 cases détruites, on est encore en phase 1 ; avec 19, encore en phase 2.
+- **Les cases destructibles se calculent « pion soulevé »**, c'est-à-dire sur le plateau où le pion qui joue a quitté sa case de départ mais n'est pas encore posé :
+  - la case que le pion vient de quitter peut être détruite ;
+  - la case d'arrivée compte comme libre pour choisir la distance (le repli de 3 à 2 puis à 1 n'a lieu que si aucune case libre n'existe à la distance demandée, case d'arrivée comprise) ;
+  - la case d'arrivée ne peut pas être détruite. Un déplacement dont la seule case destructible serait sa propre case d'arrivée est donc refusé par le serveur, quelle que soit la case détruite proposée.
+- Le cas d'un joueur qui peut déplacer son pion mais n'a aucun coup complet valide n'a pas été observé. `MoveGenerator.moves` retourne alors une liste vide : l'IA doit traiter cette position comme perdue.
 
 ## Protocole de communication
 
@@ -89,11 +93,11 @@ Chaque message du serveur commence par un code de commande.
 | Code | Signification | Exemple |
 |---|---|---|
 | 0 | Nouvelle partie : version du protocole, lignes, colonnes, temps par coup (ms), couleur (0 rouge, 1 noir) | `0 2 12 12 5000 0` |
-| 1 | Premier message au joueur rouge, suivi des 144 cases du plateau initial | `1 0 0 0 0 0 3 0 ...` |
+| 1 | Premier message au joueur rouge, suivi des 144 cases du plateau initial. Le rouge doit alors jouer son premier coup | `1 0 0 0 0 0 3 0 ...` |
 | 2 | Premier message au joueur noir, suivi des 144 cases du plateau initial | `2 0 0 0 0 0 3 0 ...` |
-| 3 | Demande du prochain coup, suivi du dernier coup adverse | `3 G1-E3-C12` |
+| 3 | Demande du prochain coup, suivi du dernier coup adverse | `3 G1 - E3 - C12` |
 | 4 | Le coup envoyé est invalide, le serveur attend un nouveau coup | `4` |
-| 5 | Fin de partie : `WIN`, `LOSS`, `DRAW` ou `TIMEOUT`, suivi du dernier coup | `5 WIN G1-E3-C12` |
+| 5 | Fin de partie : `WIN`, `LOSS`, `DRAW` ou `TIMEOUT`, suivi du dernier coup | `5 WIN G1 - E3 - C12` |
 
 Valeurs des cases du plateau :
 
@@ -106,7 +110,9 @@ Valeurs des cases du plateau :
 
 Le plateau est transmis ligne par ligne en commençant par la rangée 12 (haut du plateau). La classe `Board` conserve les cases dans l'ordre du message : la case de la colonne `x` (`0` = `A`) et de la ligne `y` (`0` = rangée 12, donc rangée = 12 - y) est à l'indice `y * 12 + x` de `Board.cells`.
 
-Un coup est composé de trois cases : départ, arrivée, case détruite. Le serveur accepte les formats `G1-E3-C12` et `G1E3C12`. Quand le client joue les rouges, le premier message `3` contient le coup factice `A8-A8`, puisque l'adversaire n'a pas encore joué.
+Un coup est composé de trois cases : départ, arrivée, case détruite. Le serveur accepte les formats `G1-E3-C12` et `G1E3C12`, mais il transmet les coups avec des espaces (`G1 - E3 - C12`) ; `Move.parse` lit ces trois formats.
+
+L'énoncé indique que le rouge reçoit le coup factice `3 A8-A8` avant son premier coup. Le serveur actuel (protocole 2) ne l'envoie pas : le rouge doit jouer dès la réception du message `1`, comme le fait `Client.java`. `Move.parse` reconnaît tout de même `A8-A8` (il retourne `null`) au cas où une autre version du serveur l'enverrait.
 
 ## Structure du dépôt
 
