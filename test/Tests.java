@@ -12,6 +12,7 @@ class Tests {
         boardReading();
         moveNotation();
         playUndo();
+        destinations();
 
         System.out.println(failures == 0 ? "Tous les tests passent." : failures + " test(s) en échec.");
         if (failures > 0) System.exit(1);
@@ -26,6 +27,15 @@ class Tests {
 
     static int sq(String name) {
         return Move.square(name, B12);
+    }
+
+    /** Vérifie que squares contient exactement les cases de expected (notation séparée par des espaces). */
+    static void checkSquares(int[] squares, String expected, String what) {
+        Set<String> got = new TreeSet<>();
+        for (int s : squares)
+            got.add(Move.name(s, B12));
+        Set<String> want = new TreeSet<>(expected.isEmpty() ? List.of() : List.of(expected.split(" ")));
+        check(got.equals(want) && got.size() == squares.length, what + " : attendu " + want + ", obtenu " + got);
     }
 
     /** Plateau 12 x 12 avec les pions et les cases détruites donnés en notation. */
@@ -93,5 +103,29 @@ class Tests {
         b.undo(red);
         check(Arrays.equals(b.cells, initial) && b.destroyed == 0 && b.pawn[GameConnection.RED] == sq("G1")
                 && b.pawn[GameConnection.BLACK] == sq("F12"), "undo : plateau initial retrouvé");
+    }
+
+    static void destinations() {
+        final int RED = GameConnection.RED;
+        checkSquares(MoveGenerator.destinations(board("F6", "L12"), RED),
+                "F7 F8 F9 F5 F4 F3 E6 D6 C6 G6 H6 I6 E7 D8 C9 G7 H8 I9 E5 D4 C3 G5 H4 I3",
+                "déplacements : figure 2 (a)");
+        checkSquares(MoveGenerator.destinations(board("F6", "L12", "E7", "G6", "H4", "C3"), RED),
+                "F7 F8 F9 G7 H8 I9 E6 D6 C6 E5 D4 F5 F4 F3 G5",
+                "déplacements : figure 2 (b), les cases détruites bloquent");
+        checkSquares(MoveGenerator.destinations(board("A1", "L12"), RED),
+                "A2 A3 A4 B1 C1 D1 B2 C3 D4", "déplacements : coin A1");
+        checkSquares(MoveGenerator.destinations(board("L12", "A1"), RED),
+                "L11 L10 L9 K12 J12 I12 K11 J10 I9", "déplacements : coin L12");
+        checkSquares(MoveGenerator.destinations(board("A6", "L12"), RED),
+                "A7 A8 A9 A5 A4 A3 B6 C6 D6 B7 C8 D9 B5 C4 D3", "déplacements : bord gauche");
+        checkSquares(MoveGenerator.destinations(board("F6", "F8", "E7", "G6", "H4", "C3"), RED),
+                "F7 G7 H8 I9 E6 D6 C6 E5 D4 F5 F4 F3 G5", "déplacements : le pion adverse bloque");
+        checkSquares(MoveGenerator.destinations(board("A1", "L12", "A2", "B1", "C3"), RED),
+                "B2", "déplacements : pion presque isolé");
+        checkSquares(MoveGenerator.destinations(board("A1", "L12", "A2", "B1", "B2"), RED),
+                "", "déplacements : pion isolé");
+        checkSquares(MoveGenerator.destinations(board("A1", "B2", "A2", "B1"), RED),
+                "", "déplacements : pion isolé par le pion adverse");
     }
 }
