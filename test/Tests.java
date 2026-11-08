@@ -15,6 +15,7 @@ class Tests {
         destinations();
         targets();
         moves();
+        randomGames();
 
         System.out.println(failures == 0 ? "Tous les tests passent." : failures + " test(s) en échec.");
         if (failures > 0) System.exit(1);
@@ -195,5 +196,42 @@ class Tests {
                         + notations(MoveGenerator.moves(b, BLACK)));
 
         check(MoveGenerator.moves(board("A1", "L12", "A2", "B1", "B2"), RED).isEmpty(), "coups : pion isolé");
+    }
+
+    /** Parties aléatoires complètes : chaque coup généré respecte les règles, puis undo ramène au plateau initial. */
+    static void randomGames() {
+        Random rnd = new Random(2026);
+        int maxDestroyed = 0;
+        for (int game = 0; game < 300; game++) {
+            Board b = board("G1", "F12");
+            int[] initial = b.cells.clone();
+            Deque<Move> played = new ArrayDeque<>();
+            for (int player = GameConnection.RED; ; player = 1 - player) {
+                List<Move> moves = MoveGenerator.moves(b, player);
+                if (moves.isEmpty())
+                    break;
+                Set<Integer> dests = new HashSet<>();
+                for (int d : MoveGenerator.destinations(b, player))
+                    dests.add(d);
+                for (Move m : moves) {
+                    boolean legal = m.from() == b.pawn[player] && dests.contains(m.to()) && m.destroy() != m.to()
+                            && (b.cells[m.destroy()] == Board.EMPTY || m.destroy() == m.from());
+                    if (!legal) {
+                        check(false, "parties aléatoires : coup illégal " + m.notation(b));
+                        return;
+                    }
+                }
+                check(new HashSet<>(moves).size() == moves.size(), "parties aléatoires : coups en double");
+                Move m = moves.get(rnd.nextInt(moves.size()));
+                b.play(m);
+                played.push(m);
+            }
+            maxDestroyed = Math.max(maxDestroyed, b.destroyed);
+            while (!played.isEmpty())
+                b.undo(played.pop());
+            check(Arrays.equals(b.cells, initial) && b.destroyed == 0 && b.pawn[GameConnection.RED] == sq("G1")
+                    && b.pawn[GameConnection.BLACK] == sq("F12"), "parties aléatoires : undo ramène au plateau initial");
+        }
+        check(maxDestroyed >= 20, "parties aléatoires : la phase 3 doit être atteinte");
     }
 }
