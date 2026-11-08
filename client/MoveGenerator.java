@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -56,7 +57,21 @@ final class MoveGenerator {
         return Arrays.copyOf(out, n);
     }
 
+    /**
+     * Tous les coups de player. Comme le serveur (vérifié en S-05), les cibles se calculent pion soulevé :
+     * la case de départ est destructible, la case d'arrivée compte pour le choix de la distance mais ne peut
+     * pas être détruite. Un déplacement dont la seule cible serait sa case d'arrivée est donc interdit.
+     */
     static List<Move> moves(Board b, int player) {
-        throw new UnsupportedOperationException("À implémenter (CP1-06)");
+        List<Move> moves = new ArrayList<>();
+        int from = b.pawn[player], piece = b.cells[from];
+        b.cells[from] = Board.EMPTY;
+        int[] targets = targets(b, 1 - player);
+        b.cells[from] = piece;
+        for (int to : destinations(b, player))
+            for (int target : targets)
+                if (target != to)
+                    moves.add(new Move(from, to, target));
+        return moves;
     }
 }

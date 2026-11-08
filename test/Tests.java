@@ -14,6 +14,7 @@ class Tests {
         playUndo();
         destinations();
         targets();
+        moves();
 
         System.out.println(failures == 0 ? "Tous les tests passent." : failures + " test(s) en échec.");
         if (failures > 0) System.exit(1);
@@ -37,6 +38,14 @@ class Tests {
             got.add(Move.name(s, B12));
         Set<String> want = new TreeSet<>(expected.isEmpty() ? List.of() : List.of(expected.split(" ")));
         check(got.equals(want) && got.size() == squares.length, what + " : attendu " + want + ", obtenu " + got);
+    }
+
+    /** Notation des coups, pour comparer des ensembles de coups. */
+    static Set<String> notations(List<Move> moves) {
+        Set<String> out = new TreeSet<>();
+        for (Move m : moves)
+            out.add(m.notation(B12));
+        return out;
     }
 
     /** Plateau 12 x 12 avec les pions et les cases détruites donnés en notation. */
@@ -163,5 +172,28 @@ class Tests {
                 "destruction : phase 2, repli sur la distance 1");
         checkSquares(MoveGenerator.targets(board("L1", "F6", "F7"), BLACK), dist3,
                 "destruction : une case détruite entre les deux ne bloque pas la cible");
+    }
+
+    static void moves() {
+        final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
+
+        // Position initiale : 15 déplacements, 5 cibles à distance 3 de F12 (C12 I12 F9 C9 I9)
+        List<Move> initial = MoveGenerator.moves(board("G1", "F12"), RED);
+        check(initial.size() == 75 && notations(initial).size() == 75, "coups : position initiale, 75 coups distincts");
+
+        // La case quittée est destructible, la case d'arrivée ne l'est pas
+        Set<String> m = notations(MoveGenerator.moves(board("F6", "F9"), RED));
+        check(m.contains("F6-G6-F6") && m.contains("F6-I6-F6"), "coups : la case quittée est destructible");
+        check(!m.contains("F6-I6-I6") && m.contains("F6-G6-I6"), "coups : la case d'arrivée n'est pas destructible");
+
+        // Position vérifiée contre le serveur (19 cases détruites, phase 2) : B4 est la seule cible à distance 2
+        // du pion rouge une fois le pion noir soulevé, donc tout déplacement vers B4 est refusé par le serveur.
+        Board b = board("B2", "B3", "C12", "C4", "F6", "A1", "F12", "B1", "D9", "F1", "D3", "G1", "C3", "E1",
+                "D4", "E2", "E3", "D2", "A4", "C2", "B5");
+        check(notations(MoveGenerator.moves(b, BLACK)).equals(Set.of("B3-A2-B4", "B3-A3-B4")),
+                "coups : déplacement vers la seule cible interdit (vérifié contre le serveur), obtenu "
+                        + notations(MoveGenerator.moves(b, BLACK)));
+
+        check(MoveGenerator.moves(board("A1", "L12", "A2", "B1", "B2"), RED).isEmpty(), "coups : pion isolé");
     }
 }
