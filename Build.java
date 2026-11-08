@@ -12,6 +12,7 @@ import java.util.stream.Stream;
  * À lancer depuis la racine du dépôt :
  * <pre>
  * java Build.java test               compile et lance les tests
+ * java Build.java test --debug       idem, avec le détail de chaque vérification
  * java Build.java jar                génère Client-eq307.jar
  * java Build.java run [hote] [port]  génère Client-eq307.jar puis lance le client
  * </pre>
@@ -27,7 +28,8 @@ public class Build {
     /**
      * Exécute la commande demandée et termine avec son code de sortie.
      *
-     * @param args la commande (test, jar ou run), suivie, pour run, des arguments du client
+     * @param args la commande (test, jar ou run), suivie des arguments transmis aux tests (--debug) ou au client
+     *             (hôte et port)
      * @throws Exception si un fichier ne peut pas être lu ou écrit, ou si le processus lancé est interrompu
      */
     public static void main(String[] args) throws Exception {
@@ -36,17 +38,15 @@ public class Build {
             case "test" -> {
                 // Tests compilés à part, dans build/, pour ne pas se retrouver dans le .jar
                 compile("build", "client", "test");
-                System.exit(java("-cp", "build", "Tests"));
+                System.exit(java(List.of("-cp", "build", "Tests"), args));
             }
             case "jar" -> jar();
             case "run" -> {
                 jar();
-                List<String> command = new ArrayList<>(List.of("-jar", JAR));
-                command.addAll(List.of(args).subList(1, args.length));
-                System.exit(java(command.toArray(new String[0])));
+                System.exit(java(List.of("-jar", JAR), args));
             }
             default -> {
-                System.out.println("Usage : java Build.java test | jar | run [hote] [port]");
+                System.out.println("Usage : java Build.java test [--debug] | jar | run [hote] [port]");
                 System.exit(task.isEmpty() ? 0 : 1);
             }
         }
@@ -106,15 +106,17 @@ public class Build {
     /**
      * Lance un programme Java avec le même exécutable java que ce script, en partageant la console.
      *
-     * @param args arguments de la commande java
+     * @param args       arguments de la commande java
+     * @param scriptArgs arguments de ce script : tous sauf le premier (le nom de la commande) sont ajoutés à la fin
      * @return le code de sortie du programme
      * @throws IOException          si le programme ne peut pas être lancé
      * @throws InterruptedException si l'attente du programme est interrompue
      */
-    static int java(String... args) throws IOException, InterruptedException {
+    static int java(List<String> args, String[] scriptArgs) throws IOException, InterruptedException {
         List<String> command = new ArrayList<>();
         command.add(ProcessHandle.current().info().command().orElse("java"));
-        command.addAll(List.of(args));
+        command.addAll(args);
+        command.addAll(List.of(scriptArgs).subList(1, scriptArgs.length));
         return new ProcessBuilder(command).inheritIO().start().waitFor();
     }
 }

@@ -2,47 +2,106 @@ import java.util.*;
 
 /**
  * Tests du moteur de jeu (Board, Move, MoveGenerator), sans bibliothèque externe ni serveur.
- * Exécution : voir la section Tests du README.
+ * Exécution : {@code java Build.java test}, ou {@code java Build.java test --debug} pour le détail
+ * (voir la section Tests du README).
  *
- * <p>Les positions sont décrites en notation ("G1") sur un plateau 12 x 12. Chaque test affiche un message
- * commençant par « ÉCHEC » quand une vérification échoue.
+ * <p>Les positions sont décrites en notation ("G1") sur un plateau 12 x 12. Une vérification en échec est toujours
+ * affichée, avec ce qui était attendu et ce qui a été obtenu. En mode debug, les vérifications réussies sont aussi
+ * affichées avec le résultat produit par le moteur, ainsi que le bilan et la durée de chaque groupe de tests.
  */
 class Tests {
 
-    /** Nombre de vérifications en échec depuis le début de l'exécution. */
-    static int failures;
+    /** Mode debug ({@code --debug}) : affiche aussi les vérifications réussies et le bilan de chaque groupe. */
+    static boolean debug;
+
+    /** Nombre total de vérifications faites et nombre de vérifications en échec. */
+    static int checks, failures;
+
+    /** Titre du groupe de tests en cours, rappelé devant chaque échec hors du mode debug. */
+    static String group = "";
 
     /** Plateau 12 x 12 servant seulement aux conversions entre notation et indices. */
     static final Board B12 = new Board(12, 12, "5 3" + " 0".repeat(142));
 
     /**
-     * Exécute tous les tests.
+     * Exécute tous les tests, groupe par groupe.
      *
-     * @param args inutilisé
+     * @param args {@code --debug} pour afficher le détail de chaque vérification
      */
     public static void main(String[] args) {
-        boardReading();
-        moveNotation();
-        playUndo();
-        destinations();
-        targets();
-        moves();
-        randomGames();
+        debug = List.of(args).contains("--debug");
+        long start = System.nanoTime();
+        group("Lecture du plateau (CP1-01)", Tests::boardReading);
+        group("Notation des coups (CP1-02)", Tests::moveNotation);
+        group("play et undo (CP1-03)", Tests::playUndo);
+        group("Déplacements (CP1-04)", Tests::destinations);
+        group("Cases à détruire (CP1-05)", Tests::targets);
+        group("Coups complets (CP1-06)", Tests::moves);
+        group("Parties aléatoires (CP1-07)", Tests::randomGames);
 
-        System.out.println(failures == 0 ? "Tous les tests passent." : failures + " test(s) en échec.");
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        System.out.println(failures == 0
+                ? "Tous les tests passent : " + checks + " vérifications en " + ms + " ms."
+                : failures + " vérification(s) en échec sur " + checks + ".");
         if (failures > 0) System.exit(1); // code de sortie 1 : utilisable dans un script
     }
 
     /**
-     * Enregistre une vérification.
+     * Exécute un groupe de tests ; en mode debug, affiche son titre puis son bilan.
+     *
+     * @param title titre du groupe, avec la tâche de la feuille de route qu'il couvre
+     * @param tests les tests du groupe
+     */
+    static void group(String title, Runnable tests) {
+        group = title;
+        if (debug)
+            System.out.println("== " + title);
+        int checksBefore = checks, failuresBefore = failures;
+        long start = System.nanoTime();
+        tests.run();
+        if (debug)
+            System.out.printf("   -> %d vérification(s), %d en échec, %d ms%n%n", checks - checksBefore,
+                    failures - failuresBefore, (System.nanoTime() - start) / 1_000_000);
+    }
+
+    /**
+     * Enregistre une vérification. Elle est affichée si elle échoue, et toujours en mode debug.
+     *
+     * @param ok     résultat de la vérification
+     * @param what   description de la vérification
+     * @param detail ce qui a été obtenu (et attendu, en cas d'échec) ; vide si la description suffit
+     */
+    static void check(boolean ok, String what, String detail) {
+        checks++;
+        if (!ok)
+            failures++;
+        if (!ok || debug)
+            System.out.println((ok ? "   OK     " : "   ÉCHEC  ") + (debug ? "" : "[" + group + "] ") + what
+                    + (detail.isEmpty() ? "" : " : " + detail));
+    }
+
+    /**
+     * Enregistre une vérification sans détail.
      *
      * @param ok   résultat de la vérification
-     * @param what description affichée si la vérification échoue
+     * @param what description de la vérification
      */
     static void check(boolean ok, String what) {
-        if (!ok) {
-            failures++;
-            System.out.println("ÉCHEC : " + what);
+        check(ok, what, "");
+    }
+
+    /**
+     * Vérifie qu'une entrée invalide est refusée avec IllegalArgumentException.
+     *
+     * @param action action qui doit lever l'exception
+     * @param what   description de l'entrée invalide
+     */
+    static void checkRejected(Runnable action, String what) {
+        try {
+            action.run();
+            check(false, what, "acceptée alors qu'elle devrait être refusée");
+        } catch (IllegalArgumentException expected) {
+            check(true, what, "« " + expected.getMessage() + " »");
         }
     }
 
@@ -57,6 +116,16 @@ class Tests {
     }
 
     /**
+     * Nom d'une case sur le plateau 12 x 12.
+     *
+     * @param square indice de la case
+     * @return le nom de la case, par exemple "G1"
+     */
+    static String name(int square) {
+        return Move.name(square, B12);
+    }
+
+    /**
      * Vérifie qu'un tableau de cases contient exactement les cases attendues, sans doublon.
      *
      * @param squares  indices des cases obtenues
@@ -66,9 +135,10 @@ class Tests {
     static void checkSquares(int[] squares, String expected, String what) {
         Set<String> got = new TreeSet<>();
         for (int s : squares)
-            got.add(Move.name(s, B12));
+            got.add(name(s));
         Set<String> want = new TreeSet<>(expected.isEmpty() ? List.of() : List.of(expected.split(" ")));
-        check(got.equals(want) && got.size() == squares.length, what + " : attendu " + want + ", obtenu " + got);
+        boolean ok = got.equals(want) && got.size() == squares.length;
+        check(ok, what, ok ? got.size() + " case(s) " + got : "attendu " + want + ", obtenu " + got);
     }
 
     /**
@@ -82,6 +152,17 @@ class Tests {
         for (Move m : moves)
             out.add(m.notation(B12));
         return out;
+    }
+
+    /**
+     * Indique si un coup fait partie d'un ensemble de coups, pour le détail d'une vérification.
+     *
+     * @param moves ensemble de coups en notation
+     * @param move  coup cherché, par exemple "F6-G6-F6"
+     * @return par exemple "F6-G6-F6 présent"
+     */
+    static String presence(Set<String> moves, String move) {
+        return move + (moves.contains(move) ? " présent" : " absent");
     }
 
     /**
@@ -111,68 +192,72 @@ class Tests {
     static String[] filler(int n, String... extra) {
         List<String> out = new ArrayList<>(List.of(extra));
         for (int i = 0; i < n; i++)
-            out.add(Move.name(i, B12));
+            out.add(name(i));
         return out.toArray(new String[0]);
     }
 
     /** Lecture du plateau (CP1-01) : positions de départ de l'énoncé, G1 (indice 138) et F12 (indice 5). */
     static void boardReading() {
+        final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
         Board b = board("G1", "F12", "A12", "L1");
 
-        check(b.pawn[GameConnection.RED] == 138, "lecture : position du pion rouge");
-        check(b.pawn[GameConnection.BLACK] == 5, "lecture : position du pion noir");
-        check(b.destroyed == 2, "lecture : nombre de cases détruites");
-        check(b.cells[0] == Board.DESTROYED && b.cells[1] == Board.EMPTY, "lecture : contenu des cases");
+        check(b.pawn[RED] == 138, "position du pion rouge", "indice " + b.pawn[RED] + " = " + name(b.pawn[RED]));
+        check(b.pawn[BLACK] == 5, "position du pion noir", "indice " + b.pawn[BLACK] + " = " + name(b.pawn[BLACK]));
+        check(b.destroyed == 2, "nombre de cases détruites", String.valueOf(b.destroyed));
+        check(b.cells[0] == Board.DESTROYED && b.cells[1] == Board.EMPTY, "contenu des cases",
+                "A12 = " + b.cells[0] + ", B12 = " + b.cells[1]);
 
-        for (String bad : new String[] {"0 0 3", "7 " + "0 ".repeat(142) + "3"}) {
-            try {
-                new Board(12, 12, bad);
-                check(false, "lecture : plateau invalide accepté : " + bad.substring(0, 5));
-            } catch (IllegalArgumentException expected) { }
-        }
+        checkRejected(() -> new Board(12, 12, "0 0 3"), "plateau trop court refusé");
+        checkRejected(() -> new Board(12, 12, "7 " + "0 ".repeat(142) + "3"), "valeur de case inconnue refusée");
+        checkRejected(() -> new Board(12, 12, "0 ".repeat(144)), "plateau sans pion refusé");
     }
 
     /** Lecture et écriture des coups (CP1-02) : formats acceptés, coup factice, aller-retour, coups invalides. */
     static void moveNotation() {
         Move m = new Move(138, 112, 2); // G1, E3, C12
-        check(m.equals(Move.parse("G1-E3-C12", B12)), "notation : format G1-E3-C12");
-        check(m.equals(Move.parse("G1E3C12", B12)), "notation : format G1E3C12");
-        check(m.equals(Move.parse(" g1-e3-c12\n", B12)), "notation : minuscules et espaces");
-        check(m.equals(Move.parse("G1 - E3 - C12", B12)), "notation : format du serveur G1 - E3 - C12");
-        check(m.notation(B12).equals("G1-E3-C12"), "notation : écriture");
-        check(Move.parse("A8-A8", B12) == null, "notation : coup factice A8-A8");
-        check(Move.name(0, B12).equals("A12") && Move.name(143, B12).equals("L1"), "notation : coins");
-
-        for (int sq = 0; sq < 144; sq++)
-            check(Move.square(Move.name(sq, B12), B12) == sq, "notation : aller-retour de la case " + sq);
-
-        for (String bad : new String[] {"M1-A1-A2", "A13-A1-A2", "A0-A1-A2", "A1-A2-A3-A4", "G1-E3", "A1", "bonjour", ""}) {
-            try {
-                Move.parse(bad, B12);
-                check(false, "notation : coup invalide accepté : " + bad);
-            } catch (IllegalArgumentException expected) { }
+        for (String text : new String[] {"G1-E3-C12", "G1E3C12", " g1-e3-c12\n", "G1 - E3 - C12"}) {
+            Move got = Move.parse(text, B12);
+            check(m.equals(got), "lecture de \"" + text.strip() + "\"", String.valueOf(got));
         }
+        check(m.notation(B12).equals("G1-E3-C12"), "écriture", m.notation(B12));
+        check(Move.parse("A8-A8", B12) == null, "coup factice A8-A8 ignoré");
+        check(name(0).equals("A12") && name(143).equals("L1"), "noms des coins",
+                "indice 0 = " + name(0) + ", indice 143 = " + name(143));
+
+        int wrong = -1;
+        for (int sq = 0; sq < 144; sq++)
+            if (sq(name(sq)) != sq)
+                wrong = sq;
+        check(wrong < 0, "aller-retour indice, nom, indice sur les 144 cases", wrong < 0 ? "" : "erreur à l'indice " + wrong);
+
+        for (String bad : new String[] {"M1-A1-A2", "A13-A1-A2", "A0-A1-A2", "A1-A2-A3-A4", "G1-E3", "A1", "bonjour", ""})
+            checkRejected(() -> Move.parse(bad, B12), "coup invalide \"" + bad + "\" refusé");
     }
 
     /** Application et annulation des coups (CP1-03). */
     static void playUndo() {
+        final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
         Board b = board("G1", "F12");
         int[] initial = b.cells.clone();
         Move red = Move.parse("G1-G4-F9", b), black = Move.parse("F12-C9-G1", b);
 
         b.play(red);
-        check(b.cells[sq("G1")] == Board.EMPTY && b.cells[sq("G4")] == Board.RED_PAWN
-                && b.pawn[GameConnection.RED] == sq("G4"), "play : déplacement du pion rouge");
-        check(b.cells[sq("F9")] == Board.DESTROYED && b.destroyed == 1, "play : case détruite");
+        check(b.cells[sq("G1")] == Board.EMPTY && b.cells[sq("G4")] == Board.RED_PAWN && b.pawn[RED] == sq("G4"),
+                "play G1-G4-F9 : déplacement du pion rouge", "pion rouge en " + name(b.pawn[RED]));
+        check(b.cells[sq("F9")] == Board.DESTROYED && b.destroyed == 1, "play G1-G4-F9 : case détruite",
+                b.destroyed + " case(s) détruite(s)");
 
         b.play(black); // détruit la case que le pion rouge vient de quitter
-        check(b.pawn[GameConnection.BLACK] == sq("C9") && b.cells[sq("G1")] == Board.DESTROYED
-                && b.destroyed == 2, "play : coup du noir");
+        check(b.pawn[BLACK] == sq("C9") && b.cells[sq("G1")] == Board.DESTROYED && b.destroyed == 2,
+                "play F12-C9-G1 : coup du noir", "pion noir en " + name(b.pawn[BLACK]) + ", "
+                        + b.destroyed + " case(s) détruite(s)");
 
         b.undo(black);
         b.undo(red);
-        check(Arrays.equals(b.cells, initial) && b.destroyed == 0 && b.pawn[GameConnection.RED] == sq("G1")
-                && b.pawn[GameConnection.BLACK] == sq("F12"), "undo : plateau initial retrouvé");
+        check(Arrays.equals(b.cells, initial) && b.destroyed == 0 && b.pawn[RED] == sq("G1")
+                && b.pawn[BLACK] == sq("F12"), "undo des deux coups : plateau initial retrouvé",
+                "rouge en " + name(b.pawn[RED]) + ", noir en " + name(b.pawn[BLACK]) + ", "
+                        + b.destroyed + " case(s) détruite(s)");
     }
 
     /** Déplacements (CP1-04) : figures 2 (a) et 2 (b) de l'énoncé transposées autour de F6, coins, bords. */
@@ -180,24 +265,24 @@ class Tests {
         final int RED = GameConnection.RED;
         checkSquares(MoveGenerator.destinations(board("F6", "L12"), RED),
                 "F7 F8 F9 F5 F4 F3 E6 D6 C6 G6 H6 I6 E7 D8 C9 G7 H8 I9 E5 D4 C3 G5 H4 I3",
-                "déplacements : figure 2 (a)");
+                "figure 2 (a), pion en F6");
         checkSquares(MoveGenerator.destinations(board("F6", "L12", "E7", "G6", "H4", "C3"), RED),
                 "F7 F8 F9 G7 H8 I9 E6 D6 C6 E5 D4 F5 F4 F3 G5",
-                "déplacements : figure 2 (b), les cases détruites bloquent");
+                "figure 2 (b), les cases détruites bloquent");
         checkSquares(MoveGenerator.destinations(board("A1", "L12"), RED),
-                "A2 A3 A4 B1 C1 D1 B2 C3 D4", "déplacements : coin A1");
+                "A2 A3 A4 B1 C1 D1 B2 C3 D4", "coin A1");
         checkSquares(MoveGenerator.destinations(board("L12", "A1"), RED),
-                "L11 L10 L9 K12 J12 I12 K11 J10 I9", "déplacements : coin L12");
+                "L11 L10 L9 K12 J12 I12 K11 J10 I9", "coin L12");
         checkSquares(MoveGenerator.destinations(board("A6", "L12"), RED),
-                "A7 A8 A9 A5 A4 A3 B6 C6 D6 B7 C8 D9 B5 C4 D3", "déplacements : bord gauche");
+                "A7 A8 A9 A5 A4 A3 B6 C6 D6 B7 C8 D9 B5 C4 D3", "bord gauche");
         checkSquares(MoveGenerator.destinations(board("F6", "F8", "E7", "G6", "H4", "C3"), RED),
-                "F7 G7 H8 I9 E6 D6 C6 E5 D4 F5 F4 F3 G5", "déplacements : le pion adverse bloque");
+                "F7 G7 H8 I9 E6 D6 C6 E5 D4 F5 F4 F3 G5", "le pion adverse en F8 bloque");
         checkSquares(MoveGenerator.destinations(board("A1", "L12", "A2", "B1", "C3"), RED),
-                "B2", "déplacements : pion presque isolé");
+                "B2", "pion presque isolé");
         checkSquares(MoveGenerator.destinations(board("A1", "L12", "A2", "B1", "B2"), RED),
-                "", "déplacements : pion isolé");
+                "", "pion isolé");
         checkSquares(MoveGenerator.destinations(board("A1", "B2", "A2", "B1"), RED),
-                "", "déplacements : pion isolé par le pion adverse");
+                "", "pion isolé par le pion adverse");
     }
 
     /** Cases à détruire (CP1-05) : figure 3 de l'énoncé autour du pion noir en F6, limites de phase, replis. */
@@ -206,24 +291,24 @@ class Tests {
         String dist1 = "E7 F7 G7 E6 G6 E5 F5 G5", dist2 = "D8 F8 H8 D6 H6 D4 F4 H4";
         String dist3 = "C9 F9 I9 C6 I6 C3 F3 I3";
 
-        checkSquares(MoveGenerator.targets(board("L1", "F6"), BLACK), dist3, "destruction : figure 3 (a)");
-        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(9)), BLACK), dist3, "destruction : 9 cases, phase 1");
-        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(10)), BLACK), dist2, "destruction : figure 3 (b)");
-        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(19)), BLACK), dist2, "destruction : 19 cases, phase 2");
+        checkSquares(MoveGenerator.targets(board("L1", "F6"), BLACK), dist3, "figure 3 (a), phase 1 : distance 3");
+        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(9)), BLACK), dist3, "9 cases détruites : encore phase 1");
+        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(10)), BLACK), dist2, "figure 3 (b), phase 2 : distance 2");
+        checkSquares(MoveGenerator.targets(board("L1", "F6", filler(19)), BLACK), dist2, "19 cases détruites : encore phase 2");
         checkSquares(MoveGenerator.targets(board("L1", "F6", filler(20)), BLACK), dist1 + " " + dist2,
-                "destruction : figure 3 (c)");
+                "figure 3 (c), phase 3 : distance 1 ou 2");
 
         checkSquares(MoveGenerator.targets(board("F9", "F6", "C9", "I3"), BLACK), "F3 I9 C6 I6 C3",
-                "destruction : cases occupées ou détruites exclues");
+                "cases occupées ou détruites exclues");
         checkSquares(MoveGenerator.targets(board("L1", "F6", dist3.split(" ")), BLACK), dist2,
-                "destruction : phase 1, repli sur la distance 2");
-        checkSquares(MoveGenerator.targets(board("L1", "A1"), BLACK), "A4 D4 D1", "destruction : pion adverse dans un coin");
+                "phase 1, repli sur la distance 2");
+        checkSquares(MoveGenerator.targets(board("L1", "A1"), BLACK), "A4 D4 D1", "pion adverse dans un coin");
         checkSquares(MoveGenerator.targets(board("L1", "A1", "A4", "D4", "D1", "A3", "C3", "C1"), BLACK), "A2 B2 B1",
-                "destruction : phase 1, repli sur la distance 1");
+                "phase 1, repli sur la distance 1");
         checkSquares(MoveGenerator.targets(board("L1", "A1", filler(10, "A3", "C3", "C1")), BLACK), "A2 B2 B1",
-                "destruction : phase 2, repli sur la distance 1");
+                "phase 2, repli sur la distance 1");
         checkSquares(MoveGenerator.targets(board("L1", "F6", "F7"), BLACK), dist3,
-                "destruction : une case détruite entre les deux ne bloque pas la cible");
+                "une case détruite entre les deux ne protège pas la cible");
     }
 
     /** Coups complets (CP1-06), dont une position vérifiée contre le serveur. */
@@ -232,32 +317,40 @@ class Tests {
 
         // Position initiale : 15 déplacements, 5 cibles à distance 3 de F12 (C12 I12 F9 C9 I9)
         List<Move> initial = MoveGenerator.moves(board("G1", "F12"), RED);
-        check(initial.size() == 75 && notations(initial).size() == 75, "coups : position initiale, 75 coups distincts");
+        check(initial.size() == 75 && notations(initial).size() == 75, "position initiale : 75 coups distincts",
+                initial.size() + " coups, dont " + notations(initial).size() + " distincts");
 
         // La case quittée est destructible, la case d'arrivée ne l'est pas
         Set<String> m = notations(MoveGenerator.moves(board("F6", "F9"), RED));
-        check(m.contains("F6-G6-F6") && m.contains("F6-I6-F6"), "coups : la case quittée est destructible");
-        check(!m.contains("F6-I6-I6") && m.contains("F6-G6-I6"), "coups : la case d'arrivée n'est pas destructible");
+        check(m.contains("F6-G6-F6") && m.contains("F6-I6-F6"), "la case quittée est destructible",
+                presence(m, "F6-G6-F6") + ", " + presence(m, "F6-I6-F6"));
+        check(!m.contains("F6-I6-I6") && m.contains("F6-G6-I6"), "la case d'arrivée n'est pas destructible",
+                presence(m, "F6-I6-I6") + ", " + presence(m, "F6-G6-I6"));
 
         // Position vérifiée contre le serveur (19 cases détruites, phase 2) : B4 est la seule cible à distance 2
         // du pion rouge une fois le pion noir soulevé, donc tout déplacement vers B4 est refusé par le serveur.
         Board b = board("B2", "B3", "C12", "C4", "F6", "A1", "F12", "B1", "D9", "F1", "D3", "G1", "C3", "E1",
                 "D4", "E2", "E3", "D2", "A4", "C2", "B5");
-        check(notations(MoveGenerator.moves(b, BLACK)).equals(Set.of("B3-A2-B4", "B3-A3-B4")),
-                "coups : déplacement vers la seule cible interdit (vérifié contre le serveur), obtenu "
-                        + notations(MoveGenerator.moves(b, BLACK)));
+        Set<String> got = notations(MoveGenerator.moves(b, BLACK));
+        check(got.equals(Set.of("B3-A2-B4", "B3-A3-B4")),
+                "déplacement vers la seule cible interdit (vérifié contre le serveur)", got.toString());
 
-        check(MoveGenerator.moves(board("A1", "L12", "A2", "B1", "B2"), RED).isEmpty(), "coups : pion isolé");
+        List<Move> none = MoveGenerator.moves(board("A1", "L12", "A2", "B1", "B2"), RED);
+        check(none.isEmpty(), "pion isolé : aucun coup", none.size() + " coup(s)");
     }
 
     /**
      * Parties aléatoires complètes (CP1-07) : à chaque position, chaque coup généré respecte les règles ; à la fin,
-     * undo ramène au plateau initial. La graine est fixe pour que les résultats soient reproductibles.
+     * undo ramène au plateau initial. La graine est fixe pour que les résultats soient reproductibles. En mode debug,
+     * affiche aussi des statistiques utiles pour l'IA, comme le nombre moyen de coups possibles par position.
      */
     static void randomGames() {
         Random rnd = new Random(2026);
-        int maxDestroyed = 0;
-        for (int game = 0; game < 300; game++) {
+        int games = 300, positions = 0, totalMoves = 0, maxMoves = 0, plies = 0, maxDestroyed = 0;
+        String illegal = null;
+        boolean duplicates = false, undoOk = true;
+
+        for (int game = 0; game < games; game++) {
             Board b = board("G1", "F12");
             int[] initial = b.cells.clone();
             Deque<Move> played = new ArrayDeque<>();
@@ -265,28 +358,40 @@ class Tests {
                 List<Move> moves = MoveGenerator.moves(b, player);
                 if (moves.isEmpty())
                     break;
+                positions++;
+                totalMoves += moves.size();
+                maxMoves = Math.max(maxMoves, moves.size());
+
                 Set<Integer> dests = new HashSet<>();
                 for (int d : MoveGenerator.destinations(b, player))
                     dests.add(d);
                 for (Move m : moves) {
                     boolean legal = m.from() == b.pawn[player] && dests.contains(m.to()) && m.destroy() != m.to()
                             && (b.cells[m.destroy()] == Board.EMPTY || m.destroy() == m.from());
-                    if (!legal) {
-                        check(false, "parties aléatoires : coup illégal " + m.notation(b));
-                        return;
-                    }
+                    if (!legal && illegal == null)
+                        illegal = m.notation(b) + " (partie " + game + ", " + b.destroyed + " cases détruites)";
                 }
-                check(new HashSet<>(moves).size() == moves.size(), "parties aléatoires : coups en double");
+                duplicates |= new HashSet<>(moves).size() != moves.size();
+
                 Move m = moves.get(rnd.nextInt(moves.size()));
                 b.play(m);
                 played.push(m);
+                plies++;
             }
             maxDestroyed = Math.max(maxDestroyed, b.destroyed);
             while (!played.isEmpty())
                 b.undo(played.pop());
-            check(Arrays.equals(b.cells, initial) && b.destroyed == 0 && b.pawn[GameConnection.RED] == sq("G1")
-                    && b.pawn[GameConnection.BLACK] == sq("F12"), "parties aléatoires : undo ramène au plateau initial");
+            undoOk &= Arrays.equals(b.cells, initial) && b.destroyed == 0
+                    && b.pawn[GameConnection.RED] == sq("G1") && b.pawn[GameConnection.BLACK] == sq("F12");
         }
-        check(maxDestroyed >= 20, "parties aléatoires : la phase 3 doit être atteinte");
+
+        check(illegal == null, "chaque coup généré respecte les règles",
+                illegal == null ? totalMoves + " coups vérifiés dans " + positions + " positions" : "coup illégal " + illegal);
+        check(!duplicates, "aucun coup en double");
+        check(undoOk, "undo ramène au plateau initial", games + " parties");
+        check(maxDestroyed >= 20, "la phase 3 est atteinte", "jusqu'à " + maxDestroyed + " cases détruites");
+        if (debug)
+            System.out.printf("   Statistiques : %.1f demi-coups par partie, %.0f coups possibles par position en "
+                    + "moyenne (au plus %d)%n", (double) plies / games, (double) totalMoves / positions, maxMoves);
     }
 }
