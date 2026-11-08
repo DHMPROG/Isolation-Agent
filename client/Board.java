@@ -35,11 +35,24 @@ final class Board {
             throw new IllegalArgumentException("Pion manquant sur le plateau reçu.");
     }
 
+    /** Applique m : déplace le pion qui se trouve sur la case de départ, puis détruit une case. */
     void play(Move m) {
-        throw new UnsupportedOperationException("À implémenter (CP1-03)");
+        movePawn(m.from(), m.to());
+        cells[m.destroy()] = DESTROYED;
+        destroyed++;
     }
 
+    /** Annule m, qui doit être le dernier coup appliqué. */
     void undo(Move m) {
-        throw new UnsupportedOperationException("À implémenter (CP1-03)");
+        cells[m.destroy()] = EMPTY;
+        destroyed--;
+        movePawn(m.to(), m.from());
+    }
+
+    private void movePawn(int from, int to) {
+        int piece = cells[from];
+        cells[from] = EMPTY;
+        cells[to] = piece;
+        pawn[piece == RED_PAWN ? GameConnection.RED : GameConnection.BLACK] = to;
     }
 }
