@@ -16,6 +16,7 @@ import java.util.stream.Stream;
  * java Build.java test --plateaux    idem, et écrit les positions testées pour les ouvrir dans le serveur
  * java Build.java jar                génère Client-eq307.jar
  * java Build.java run [hote] [port]  génère Client-eq307.jar puis lance le client
+ * java Build.java demo [pause en ms]  deux joueurs au hasard contre le serveur, pour suivre les coups en direct
  * </pre>
  *
  * <p>javac et jar sont appelés par l'API {@link ToolProvider} du JDK : la commande jar n'a donc pas besoin d'être
@@ -29,17 +30,17 @@ public class Build {
     /**
      * Exécute la commande demandée et termine avec son code de sortie.
      *
-     * @param args la commande (test, jar ou run), suivie des arguments transmis aux tests (--debug, --plateaux) ou au client
-     *             (hôte et port)
+     * @param args la commande (test, jar, run ou demo), suivie des arguments transmis aux tests (--debug,
+     *             --plateaux), au client (hôte et port) ou à la démo (pause entre les coups)
      * @throws Exception si un fichier ne peut pas être lu ou écrit, ou si le processus lancé est interrompu
      */
     public static void main(String[] args) throws Exception {
         String task = args.length > 0 ? args[0] : "";
         switch (task) {
-            case "test" -> {
-                // Tests compilés à part, dans build/, pour ne pas se retrouver dans le .jar
+            case "test", "demo" -> {
+                // Outils de test compilés à part, dans build/, pour ne pas se retrouver dans le .jar
                 compile("build", "client", "test");
-                System.exit(java(List.of("-cp", "build", "Tests"), args));
+                System.exit(java(List.of("-cp", "build", task.equals("test") ? "Tests" : "Demo"), args));
             }
             case "jar" -> jar();
             case "run" -> {
@@ -47,7 +48,8 @@ public class Build {
                 System.exit(java(List.of("-jar", JAR), args));
             }
             default -> {
-                System.out.println("Usage : java Build.java test [--debug] [--plateaux] | jar | run [hote] [port]");
+                System.out.println("Usage : java Build.java test [--debug] [--plateaux] | jar | run [hote] [port]"
+                        + " | demo [pause en ms]");
                 System.exit(task.isEmpty() ? 0 : 1);
             }
         }
