@@ -35,7 +35,7 @@ final class Board {
             throw new IllegalArgumentException("Pion manquant sur le plateau reçu.");
     }
 
-    /** Applique m : déplace le pion qui se trouve sur la case de départ, puis détruit une case. */
+    /** Applique m, qui doit être valide (généré par MoveGenerator ou vérifié) : déplace le pion, puis détruit une case. */
     void play(Move m) {
         movePawn(m.from(), m.to());
         cells[m.destroy()] = DESTROYED;

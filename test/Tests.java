@@ -97,7 +97,7 @@ class Tests {
         for (int sq = 0; sq < 144; sq++)
             check(Move.square(Move.name(sq, B12), B12) == sq, "notation : aller-retour de la case " + sq);
 
-        for (String bad : new String[] {"M1-A1-A2", "A13-A1-A2", "A0-A1-A2", "A1-A2-A3-A4", "A1", "bonjour", ""}) {
+        for (String bad : new String[] {"M1-A1-A2", "A13-A1-A2", "A0-A1-A2", "A1-A2-A3-A4", "G1-E3", "A1", "bonjour", ""}) {
             try {
                 Move.parse(bad, B12);
                 check(false, "notation : coup invalide accepté : " + bad);
