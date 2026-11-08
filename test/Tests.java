@@ -1,9 +1,13 @@
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 /**
  * Tests du moteur de jeu (Board, Move, MoveGenerator), sans bibliothèque externe ni serveur.
- * Exécution : {@code java Build.java test}, ou {@code java Build.java test --debug} pour le détail
- * (voir la section Tests du README).
+ * Exécution : {@code java Build.java test}, avec en option {@code --debug} pour le détail et {@code --plateaux}
+ * pour écrire les positions testées dans des fichiers à ouvrir dans le serveur (voir la section Tests du README).
  *
  * <p>Les positions sont décrites en notation ("G1") sur un plateau 12 x 12. Une vérification en échec est toujours
  * affichée, avec ce qui était attendu et ce qui a été obtenu. En mode debug, les vérifications réussies sont aussi
@@ -13,6 +17,18 @@ class Tests {
 
     /** Mode debug ({@code --debug}) : affiche aussi les vérifications réussies et le bilan de chaque groupe. */
     static boolean debug;
+
+    /** Dossier où écrire les plateaux des tests ({@code --plateaux}), ou {@code null} pour ne rien écrire. */
+    static Path boardsDir;
+
+    /** Rangées du dernier plateau créé par {@link #board}, au format .brd, en attente d'écriture ; ou null. */
+    static String pendingBoard;
+
+    /** Joueur qui doit jouer sur ce plateau : 0 rouge (par défaut), 1 noir. */
+    static int pendingTurn;
+
+    /** Nombre de plateaux écrits dans le groupe en cours (pour numéroter les fichiers) et au total. */
+    static int boardsInGroup, boardsWritten;
 
     /** Nombre total de vérifications faites et nombre de vérifications en échec. */
     static int checks, failures;
@@ -26,10 +42,14 @@ class Tests {
     /**
      * Exécute tous les tests, groupe par groupe.
      *
-     * @param args {@code --debug} pour afficher le détail de chaque vérification
+     * @param args {@code --debug} pour afficher le détail de chaque vérification, {@code --plateaux} pour écrire les
+     *             positions testées dans build/plateaux
+     * @throws IOException si le dossier build/plateaux ne peut pas être créé
      */
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         debug = List.of(args).contains("--debug");
+        if (List.of(args).contains("--plateaux"))
+            boardsDir = Files.createDirectories(Path.of("build", "plateaux"));
         long start = System.nanoTime();
         group("Lecture du plateau (CP1-01)", Tests::boardReading);
         group("Notation des coups (CP1-02)", Tests::moveNotation);
@@ -43,6 +63,9 @@ class Tests {
         System.out.println(failures == 0
                 ? "Tous les tests passent : " + checks + " vérifications en " + ms + " ms."
                 : failures + " vérification(s) en échec sur " + checks + ".");
+        if (boardsDir != null)
+            System.out.println(boardsWritten + " plateaux écrits dans " + boardsDir.toAbsolutePath()
+                    + ". Dans le serveur : flèche du bouton Start, puis « Démarrer depuis un plateau... ».");
         if (failures > 0) System.exit(1); // code de sortie 1 : utilisable dans un script
     }
 
@@ -54,6 +77,7 @@ class Tests {
      */
     static void group(String title, Runnable tests) {
         group = title;
+        boardsInGroup = 0;
         if (debug)
             System.out.println("== " + title);
         int checksBefore = checks, failuresBefore = failures;
@@ -65,7 +89,8 @@ class Tests {
     }
 
     /**
-     * Enregistre une vérification. Elle est affichée si elle échoue, et toujours en mode debug.
+     * Enregistre une vérification. Elle est affichée si elle échoue, et toujours en mode debug. Avec
+     * {@code --plateaux}, le plateau créé juste avant est écrit dans un fichier nommé d'après la vérification.
      *
      * @param ok     résultat de la vérification
      * @param what   description de la vérification
@@ -75,9 +100,31 @@ class Tests {
         checks++;
         if (!ok)
             failures++;
+        String file = boardsDir != null && pendingBoard != null ? writeBoard(what) : null;
         if (!ok || debug)
             System.out.println((ok ? "   OK     " : "   ÉCHEC  ") + (debug ? "" : "[" + group + "] ") + what
-                    + (detail.isEmpty() ? "" : " : " + detail));
+                    + (detail.isEmpty() ? "" : " : " + detail) + (file == null ? "" : "   [" + file + "]"));
+    }
+
+    /**
+     * Écrit le plateau en attente dans un fichier .brd que le serveur sait ouvrir. Format, vérifié contre le
+     * serveur : une première ligne avec le joueur qui doit jouer (0 rouge, 1 noir), puis les rangées de 12 à 1 avec
+     * les valeurs du protocole (0 libre, 1 détruite, 3 pion noir, 5 pion rouge).
+     *
+     * @param what description de la vérification, reprise dans le nom du fichier
+     * @return le nom du fichier écrit, par exemple "CP1-04-02 figure 2 (b), les cases détruites bloquent.brd"
+     */
+    static String writeBoard(String what) {
+        String task = group.replaceAll(".*\\((.*)\\).*", "$1"); // "Déplacements (CP1-04)" donne "CP1-04"
+        String name = String.format("%s-%02d %s.brd", task, ++boardsInGroup, what.replaceAll("[\\\\/:*?\"<>|]", "-"));
+        try {
+            Files.writeString(boardsDir.resolve(name), pendingTurn + "\n" + pendingBoard);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        boardsWritten++;
+        pendingBoard = null; // un seul fichier par plateau, même s'il sert à plusieurs vérifications
+        return name;
     }
 
     /**
@@ -166,7 +213,8 @@ class Tests {
     }
 
     /**
-     * Construit un plateau 12 x 12 comme s'il était reçu du serveur.
+     * Construit un plateau 12 x 12 comme s'il était reçu du serveur. Avec {@code --plateaux}, ce plateau initial,
+     * avec le rouge qui doit jouer, sera écrit dans un fichier lors de la vérification suivante.
      *
      * @param red       case du pion rouge
      * @param black     case du pion noir
@@ -179,6 +227,13 @@ class Tests {
         values[sq(black)] = Board.BLACK_PAWN;
         for (String d : destroyed)
             values[sq(d)] = Board.DESTROYED;
+
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < values.length; i++)
+            rows.append(values[i]).append(i % 12 == 11 ? " \n" : " "); // format exact chargé avec succès par le serveur
+        pendingBoard = rows.toString();
+        pendingTurn = GameConnection.RED;
+
         return new Board(12, 12, Arrays.toString(values).replaceAll("[\\[\\],]", ""));
     }
 
@@ -331,6 +386,7 @@ class Tests {
         // du pion rouge une fois le pion noir soulevé, donc tout déplacement vers B4 est refusé par le serveur.
         Board b = board("B2", "B3", "C12", "C4", "F6", "A1", "F12", "B1", "D9", "F1", "D3", "G1", "C3", "E1",
                 "D4", "E2", "E3", "D2", "A4", "C2", "B5");
+        pendingTurn = BLACK; // dans cette position, c'est au noir de jouer
         Set<String> got = notations(MoveGenerator.moves(b, BLACK));
         check(got.equals(Set.of("B3-A2-B4", "B3-A3-B4")),
                 "déplacement vers la seule cible interdit (vérifié contre le serveur)", got.toString());
@@ -385,6 +441,7 @@ class Tests {
                     && b.pawn[GameConnection.RED] == sq("G1") && b.pawn[GameConnection.BLACK] == sq("F12");
         }
 
+        pendingBoard = null; // aucune position particulière à montrer dans le serveur
         check(illegal == null, "chaque coup généré respecte les règles",
                 illegal == null ? totalMoves + " coups vérifiés dans " + positions + " positions" : "coup illégal " + illegal);
         check(!duplicates, "aucun coup en double");

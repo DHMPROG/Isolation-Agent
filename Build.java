@@ -13,6 +13,7 @@ import java.util.stream.Stream;
  * <pre>
  * java Build.java test               compile et lance les tests
  * java Build.java test --debug       idem, avec le détail de chaque vérification
+ * java Build.java test --plateaux    idem, et écrit les positions testées pour les ouvrir dans le serveur
  * java Build.java jar                génère Client-eq307.jar
  * java Build.java run [hote] [port]  génère Client-eq307.jar puis lance le client
  * </pre>
@@ -28,7 +29,7 @@ public class Build {
     /**
      * Exécute la commande demandée et termine avec son code de sortie.
      *
-     * @param args la commande (test, jar ou run), suivie des arguments transmis aux tests (--debug) ou au client
+     * @param args la commande (test, jar ou run), suivie des arguments transmis aux tests (--debug, --plateaux) ou au client
      *             (hôte et port)
      * @throws Exception si un fichier ne peut pas être lu ou écrit, ou si le processus lancé est interrompu
      */
@@ -46,7 +47,7 @@ public class Build {
                 System.exit(java(List.of("-jar", JAR), args));
             }
             default -> {
-                System.out.println("Usage : java Build.java test [--debug] | jar | run [hote] [port]");
+                System.out.println("Usage : java Build.java test [--debug] [--plateaux] | jar | run [hote] [port]");
                 System.exit(task.isEmpty() ? 0 : 1);
             }
         }

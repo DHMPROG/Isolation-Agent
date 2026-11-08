@@ -151,6 +151,7 @@ Depuis la racine du dépôt, avec un JDK 17 ou plus récent (aucun autre outil �
 |---|---|
 | `java Build.java test` | Compile et lance les tests |
 | `java Build.java test --debug` | Idem, avec le détail de chaque vérification |
+| `java Build.java test --plateaux` | Idem, et écrit les positions testées pour les ouvrir dans le serveur |
 | `java Build.java jar` | Génère `Client-eq307.jar` |
 | `java Build.java run [hote] [port]` | Génère `Client-eq307.jar` puis lance le client |
 
@@ -170,6 +171,15 @@ Les tests du moteur de jeu sont dans `test/Tests.java` et n'utilisent aucune bib
 - `java Build.java test --debug` affiche en plus chaque vérification réussie avec ce que le moteur a produit (par exemple la liste des cases d'arrivée), le bilan et la durée de chaque groupe, et des statistiques sur les parties aléatoires, dont le nombre moyen de coups possibles par position (facteur de branchement de la recherche).
 
 Les tests sont compilés dans `build/`, séparément de `out/`, pour ne pas se retrouver dans le `.jar`. Dans IntelliJ, marquer le dossier `test` comme `Test Sources Root` puis exécuter la méthode `main` de `Tests`, avec `--debug` comme argument du programme pour le mode détaillé.
+
+### Voir une position de test dans le serveur
+
+1. `java Build.java test --plateaux` écrit chaque position testée dans `build/plateaux/`, dans un fichier nommé d'après la vérification, par exemple `CP1-04-02 figure 2 (b), les cases détruites bloquent.brd`. Avec `--debug` en plus, chaque vérification affiche le nom de son fichier.
+2. Dans `BoardGame.exe`, mettre les deux joueurs sur `Humain` pour pouvoir jouer à la main.
+3. Cliquer sur la petite flèche à droite du bouton Start, puis `Démarrer depuis un plateau...`, et choisir le fichier dans `build/plateaux/`.
+4. La position s'affiche, avec le bon joueur au trait. On peut y jouer des coups à la main pour voir ce que le serveur accepte.
+
+Format d'un fichier `.brd` (vérifié en chargeant des fichiers dans le serveur) : une première ligne avec le joueur qui doit jouer (`0` rouge, `1` noir), puis les 12 rangées, de la rangée 12 à la rangée 1, avec les mêmes valeurs que le protocole (`0` libre, `1` détruite, `3` pion noir, `5` pion rouge), séparées par des espaces.
 
 ## Tester contre le serveur
 
