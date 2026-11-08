@@ -50,7 +50,43 @@ Découper le client en classes indépendantes permet de travailler en parallèle
 | `AlphaBeta` | Minimax, élagage alpha-bêta, approfondissement itératif, gestion du temps | CP1-09, CP1-10, CP2-01, CP2-02, T-01, T-04 |
 | `Client` | Boucle réseau : lit les messages du serveur et appelle l'IA | CP1-11, CP2-04, CP2-05 |
 
-Les signatures retenues seront notées ici une fois la tâche S-04 terminée.
+### Signatures retenues (S-04)
+
+Toutes les classes sont dans `client/`, dans le paquetage par défaut. Un joueur est désigné par `GameConnection.RED` (0) ou `GameConnection.BLACK` (1) ; son adversaire est `1 - joueur`. Une case est désignée par son indice dans `Board.cells`.
+
+```java
+final class Board {
+    static final int EMPTY = 0, DESTROYED = 1, BLACK_PAWN = 3, RED_PAWN = 5; // valeurs du serveur
+    final int cols, rows;
+    final int[] cells;              // case (x, y) à l'indice y * cols + x, y = 0 : rangée du haut (rangée = rows - y)
+    final int[] pawn = new int[2];  // case du pion de chaque joueur
+    int destroyed;                  // nombre de cases détruites
+    Board(int cols, int rows, String data); // data : valeurs reçues avec les messages 1 et 2
+    void play(Move m);              // applique un coup
+    void undo(Move m);              // annule le dernier coup appliqué
+}
+
+record Move(int from, int to, int destroy) {
+    static Move parse(String text, Board b);  // "G1-E3-C12" ou "G1E3C12" ; null pour le coup factice "A8-A8"
+    String notation(Board b);                 // "G1-E3-C12"
+    static int square(String name, Board b);  // "G1" vers indice
+    static String name(int square, Board b);  // indice vers "G1"
+}
+
+final class MoveGenerator {
+    static int[] destinations(Board b, int player);  // cases d'arrivée du pion de player
+    static int[] targets(Board b, int opponent);     // cases destructibles autour du pion adverse
+    static List<Move> moves(Board b, int player);    // coups complets
+}
+
+final class Evaluator {
+    static int evaluate(Board b, int player);        // positive si la position est favorable à player
+}
+
+final class AlphaBeta {
+    static Move bestMove(Board b, int player, int depth); // la gestion du temps viendra avec CP2-01
+}
+```
 
 ## Phase 0 - Mise en place
 
@@ -59,7 +95,7 @@ Les signatures retenues seront notées ici une fois la tâche S-04 terminée.
 | [S-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/1) | Créer le dépôt GitHub, le README, la ROADMAP et les règles d'équipe | - | @DHMPROG | Terminé |
 | [S-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/2) | Chaque membre : cloner le dépôt, configurer l'IDE, compiler et connecter le client au serveur | S-01 | - | À faire |
 | [S-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/3) | Compléter la section Équipe du README et le numéro d'équipe (eq307) | S-01 | @DHMPROG | Terminé |
-| [S-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/4) | S'entendre sur l'architecture et les signatures des classes de base | S-01 | - | À faire |
+| [S-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/4) | S'entendre sur l'architecture et les signatures des classes de base | S-01 | @DHMPROG | Terminé |
 | [S-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/5) | Clarifier les règles ambiguës avec le serveur ou le chargé de laboratoire | S-02 | - | À faire |
 
 ## Phase 1 - Point de contrôle 1
@@ -137,3 +173,4 @@ Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code 
 |---|---|---|---|
 | 2026-10-21 | @DHMPROG | S-01 | Création du dépôt, du README, de la feuille de route et des règles d'équipe |
 | 2026-10-21 | @DHMPROG | S-03 | Section Équipe, numéro d'équipe eq307 et dates des échéances |
+| 2026-11-08 | @DHMPROG | S-04 | Signatures des classes de base et squelettes dans `client/` |
