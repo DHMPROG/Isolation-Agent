@@ -79,6 +79,7 @@ class Tests {
         check(m.equals(Move.parse("G1-E3-C12", B12)), "notation : format G1-E3-C12");
         check(m.equals(Move.parse("G1E3C12", B12)), "notation : format G1E3C12");
         check(m.equals(Move.parse(" g1-e3-c12\n", B12)), "notation : minuscules et espaces");
+        check(m.equals(Move.parse("G1 - E3 - C12", B12)), "notation : format du serveur G1 - E3 - C12");
         check(m.notation(B12).equals("G1-E3-C12"), "notation : écriture");
         check(Move.parse("A8-A8", B12) == null, "notation : coup factice A8-A8");
         check(Move.name(0, B12).equals("A12") && Move.name(143, B12).equals("L1"), "notation : coins");

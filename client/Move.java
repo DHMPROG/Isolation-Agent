@@ -4,13 +4,13 @@ import java.util.regex.Pattern;
 /** Un coup : case de départ, case d'arrivée et case détruite, désignées par leur indice dans Board.cells. */
 record Move(int from, int to, int destroy) {
 
-    // "G1-E3-C12" ou "G1E3C12" ; la troisième case est absente dans le coup factice "A8-A8"
+    // "G1-E3-C12" ou "G1E3C12", espaces retirés ; la troisième case est absente dans le coup factice "A8-A8"
     private static final Pattern FORMAT =
             Pattern.compile("([A-Z]\\d{1,2})-?([A-Z]\\d{1,2})(?:-?([A-Z]\\d{1,2}))?");
 
-    /** Lit un coup. Retourne null pour le coup factice "A8-A8" reçu au premier coup des rouges. */
+    /** Lit un coup, y compris "G1 - E3 - C12" envoyé par le serveur. Retourne null pour le coup factice "A8-A8". */
     static Move parse(String text, Board b) {
-        Matcher m = FORMAT.matcher(text.trim().toUpperCase());
+        Matcher m = FORMAT.matcher(text.replaceAll("\\s", "").toUpperCase());
         if (!m.matches())
             throw new IllegalArgumentException("Coup illisible : " + text);
         if (m.group(3) == null)
