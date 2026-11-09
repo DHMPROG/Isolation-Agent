@@ -3,6 +3,11 @@
  * explorer les coups suivants. {@link AlphaBeta} les utilise aux feuilles de l'arbre de recherche.
  */
 final class Evaluator {
+    /**
+     * Valeur d'une position gagnée (-WIN pour une position perdue), plus grande que
+     * toute valeur de mobilité.
+     */
+    static final int WIN = 1_000_000;
 
     /**
      * Évalue une position du point de vue d'un joueur.
@@ -11,11 +16,19 @@ final class Evaluator {
      * @param player joueur du point de vue duquel la position est évaluée
      * @return une valeur positive si la position est favorable à player, négative sinon ; les positions gagnantes
      *         et perdantes doivent recevoir les valeurs extrêmes
-     * @throws UnsupportedOperationException tant que la tâche CP1-08 n'est pas faite
      */
     static int evaluate(Board b, int player) {
-        // TODO CP1-08 : fonction d'évaluation statique de base, par exemple la mobilité du joueur moins celle de
-        //  l'adversaire (MoveGenerator.destinations)
-        throw new UnsupportedOperationException("À implémenter (CP1-08)");
+
+        int opponent = 1 - player;
+        int playerMobility = MoveGenerator.destinations(b, player).length;
+        int opponentMobility = MoveGenerator.destinations(b, opponent).length;
+        if (playerMobility == 0 && opponentMobility == 0) {
+            return 0;
+        } else if (playerMobility == 0) {
+            return -WIN;
+        } else if (opponentMobility == 0) {
+            return WIN;
+        }
+        return playerMobility - opponentMobility;
     }
 }

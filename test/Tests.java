@@ -58,6 +58,7 @@ class Tests {
         group("Cases à détruire (CP1-05)", Tests::targets);
         group("Coups complets (CP1-06)", Tests::moves);
         group("Parties aléatoires (CP1-07)", Tests::randomGames);
+        group("Évaluation (CP1-08)", Tests::evaluation);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -450,5 +451,24 @@ class Tests {
         if (debug)
             System.out.printf("   Statistiques : %.1f demi-coups par partie, %.0f coups possibles par position en "
                     + "moyenne (au plus %d)%n", (double) plies / games, (double) totalMoves / positions, maxMoves);
+    }
+
+    /** Fonction d'évaluation (CP1-08). */
+    static void evaluation() {
+        Board b = board("A1", "L12", "A2", "B1", "B2");
+        int evalRed = Evaluator.evaluate(b, GameConnection.RED);
+        int evalBlack = Evaluator.evaluate(b, GameConnection.BLACK);
+        check(evalRed == -Evaluator.WIN, "rouge isolé : position perdue pour rouge", "obtenu " + evalRed);
+        check(evalBlack == Evaluator.WIN, "rouge isolé : position gagnée pour noir", "obtenu " + evalBlack);
+
+        b = board("L12", "A1", "A2", "B1", "B2");
+        evalBlack = Evaluator.evaluate(b, GameConnection.BLACK);
+        check(evalBlack == -Evaluator.WIN, "noir isolé : position perdue pour noir", "obtenu " + evalBlack);
+
+        b = board("G1", "F12");
+        evalRed = Evaluator.evaluate(b, GameConnection.RED);
+        evalBlack = Evaluator.evaluate(b, GameConnection.BLACK);
+        check(evalRed == 0, "position de départ symétrique : 0 pour le rouge", "obtenu " + evalRed);
+        check(evalBlack == 0, "position de départ symétrique : 0 pour le noir", "obtenu " + evalBlack);
     }
 }
