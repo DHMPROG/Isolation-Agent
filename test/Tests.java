@@ -59,6 +59,7 @@ class Tests {
         group("Coups complets (CP1-06)", Tests::moves);
         group("Parties aléatoires (CP1-07)", Tests::randomGames);
         group("Évaluation (CP1-08)", Tests::evaluation);
+        group("MinMax (CP1-09)", Tests::minimax);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -471,4 +472,131 @@ class Tests {
         check(evalRed == 0, "position de départ symétrique : 0 pour le rouge", "obtenu " + evalRed);
         check(evalBlack == 0, "position de départ symétrique : 0 pour le noir", "obtenu " + evalBlack);
     }
+
+    
+    /**
+     * Tests de l'algorithme Minimax (CP1-09).
+     */
+    static void minimax() {
+
+        final int RED = GameConnection.RED;
+        final int BLACK = GameConnection.BLACK;
+
+        // TEST 1 : Minimax retourne un coup valide
+        Board b = board("G1", "F12");
+
+        List<Move> legalMoves = MoveGenerator.moves(b, RED);
+
+        Move best = AlphaBeta.bestMove(b, RED, 1);
+
+        check(
+            best != null && legalMoves.contains(best),
+            "Minimax retourne un coup valide",
+            best == null ? "null" : best.notation(b)
+        );
+
+        // TEST 2 : Un joueur isolé ne peut pas jouer
+        b = board("A1", "L12", "A2", "B1", "B2");
+
+        Move noMove = AlphaBeta.bestMove(b, RED, 2);
+
+        check(
+            noMove == null,
+            "Minimax : rouge isolé ne peut pas jouer"
+        );
+
+        // TEST 3 : Même vérification pour le joueur noir
+        b = board("L12", "A1", "A2", "B1", "B2");
+
+        noMove = AlphaBeta.bestMove(b, BLACK, 2);
+
+        check(
+            noMove == null,
+            "Minimax : noir isolé ne peut pas jouer"
+        );
+
+        // TEST 4 : Minimax maximise l'évaluation
+        // à profondeur 1
+        b = board("G1", "F12");
+
+        legalMoves = MoveGenerator.moves(b, RED);
+
+        int maxScore = Integer.MIN_VALUE;
+
+        for (Move move : legalMoves) {
+            b.play(move);
+
+            int score = MoveGenerator.moves(b, BLACK).isEmpty()
+                ? Evaluator.WIN
+                : Evaluator.evaluate(b, RED);
+
+            maxScore = Math.max(maxScore, score);
+
+            b.undo(move);
+        }
+
+        best = AlphaBeta.bestMove(b, RED, 1);
+
+        b.play(best);
+        int bestScore = MoveGenerator.moves(b, BLACK).isEmpty()
+            ? Evaluator.WIN
+            : Evaluator.evaluate(b, RED);
+        b.undo(best);
+
+        check(
+            bestScore == maxScore,
+            "Minimax choisit le score maximal",
+            "score choisi = " + bestScore
+                + ", maximum attendu = " + maxScore
+        );
+
+        // TEST 5 : Minimax ne modifie pas le plateau
+        b = board("G1", "F12");
+
+        int[] initialCells = b.cells.clone();
+        int[] initialPawns = b.pawn.clone();
+        int initialDestroyed = b.destroyed;
+
+        AlphaBeta.bestMove(b, RED, 1);
+
+        check(
+            Arrays.equals(b.cells, initialCells)
+                && Arrays.equals(b.pawn, initialPawns)
+                && b.destroyed == initialDestroyed,
+            "Minimax restaure le plateau après recherche"
+        );
+
+        // TEST 6 : Recherche à profondeur 2
+        // Plateau contraint pour limiter le nombre
+        // de branches explorées
+        b = board("A1", "L12", "A2", "B1", "C3");
+
+        initialCells = b.cells.clone();
+        initialPawns = b.pawn.clone();
+        initialDestroyed = b.destroyed;
+
+        best = AlphaBeta.bestMove(b, RED, 2);
+
+        check(
+            best != null
+                && MoveGenerator.moves(b, RED).contains(best),
+            "Minimax profondeur 2 retourne un coup valide"
+        );
+
+        check(
+            Arrays.equals(b.cells, initialCells)
+                && Arrays.equals(b.pawn, initialPawns)
+                && b.destroyed == initialDestroyed,
+            "Minimax profondeur 2 restaure le plateau"
+        );
+
+        // TEST 7 : Profondeur invalide
+        final Board testBoard = b;
+
+        checkRejected(
+            () -> AlphaBeta.bestMove(testBoard, RED, 0),
+            "Minimax refuse profondeur 0"
+        );
+    }
+
 }
