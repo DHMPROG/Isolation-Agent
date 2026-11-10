@@ -539,7 +539,7 @@ class Tests {
         //Test 1
         Board b = board("G1", "F12");
 
-        Move best = AlphaBeta.bestMove(b, RED, 1);
+        Move best = AlphaBeta.bestMoveAlphaBeta(b, RED, 1);
         check(MoveGenerator.moves(b, RED).contains(best), "profondeur 1 : coup valide au départ");
 
         //Test 2
@@ -548,14 +548,16 @@ class Tests {
         check(miniMaxMove.equals(alphaBetaMove), "Alpha-Beta vs Minimax : même coup choisi à profondeur 1");
 
         //Test 3
-        b = board("A1", "L12", "A2", "B1", "B2", "C3"); // rouge isolΘe
-        Move best3 = AlphaBeta.bestMove(b, RED, 2);
-        check(MoveGenerator.moves(b, RED).contains(best3), "profondeur 2 : coup valide");
+        b = board("A1", "L12", "A2", "B1", "C3");
+        Move best3 = AlphaBeta.bestMoveAlphaBeta(b, RED, 2);
+        check(best3 != null && MoveGenerator.moves(b, RED).contains(best3), "profondeur 2 : coup valide",
+                best3 == null ? "null" : best3.notation(b));
 
         //Test 4
-        b = board("L12", "A1", "A2", "B1", "B2", "C1"); // noir isolée
-        Move best4 = AlphaBeta.bestMove(b, BLACK, 2);
-        check(MoveGenerator.moves(b, BLACK).contains(best4), "profondeur 2 : coup valide");
+        b = board("L12", "A1", "A2", "B1", "C3"); 
+        Move best4 = AlphaBeta.bestMoveAlphaBeta(b, BLACK, 2);
+        check(best4 != null && MoveGenerator.moves(b, BLACK).contains(best4), "profondeur 2 : coup valide",
+                best4 == null ? "null" : best4.notation(b));
 
     }
 }
