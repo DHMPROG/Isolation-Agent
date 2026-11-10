@@ -5,7 +5,8 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Tests du moteur de jeu (Board, Move, MoveGenerator), sans bibliothèque externe ni serveur.
+ * Tests du moteur de jeu (Board, Move, MoveGenerator) et de l'IA (Evaluator, AlphaBeta), sans bibliothèque externe
+ * ni serveur.
  * Exécution : {@code java Build.java test}, avec en option {@code --debug} pour le détail et {@code --plateaux}
  * pour écrire les positions testées dans des fichiers à ouvrir dans le serveur (voir la section Tests du README).
  *
@@ -454,149 +455,76 @@ class Tests {
                     + "moyenne (au plus %d)%n", (double) plies / games, (double) totalMoves / positions, maxMoves);
     }
 
-    /** Fonction d'évaluation (CP1-08). */
+    /** Fonction d'évaluation (CP1-08) : positions perdues et gagnées, différence de mobilité. */
     static void evaluation() {
+        final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
         Board b = board("A1", "L12", "A2", "B1", "B2");
-        int evalRed = Evaluator.evaluate(b, GameConnection.RED);
-        int evalBlack = Evaluator.evaluate(b, GameConnection.BLACK);
+        int evalRed = Evaluator.evaluate(b, RED), evalBlack = Evaluator.evaluate(b, BLACK);
         check(evalRed == -Evaluator.WIN, "rouge isolé : position perdue pour rouge", "obtenu " + evalRed);
         check(evalBlack == Evaluator.WIN, "rouge isolé : position gagnée pour noir", "obtenu " + evalBlack);
 
         b = board("L12", "A1", "A2", "B1", "B2");
-        evalBlack = Evaluator.evaluate(b, GameConnection.BLACK);
+        evalBlack = Evaluator.evaluate(b, BLACK);
         check(evalBlack == -Evaluator.WIN, "noir isolé : position perdue pour noir", "obtenu " + evalBlack);
 
         b = board("G1", "F12");
-        evalRed = Evaluator.evaluate(b, GameConnection.RED);
-        evalBlack = Evaluator.evaluate(b, GameConnection.BLACK);
+        evalRed = Evaluator.evaluate(b, RED);
+        evalBlack = Evaluator.evaluate(b, BLACK);
         check(evalRed == 0, "position de départ symétrique : 0 pour le rouge", "obtenu " + evalRed);
         check(evalBlack == 0, "position de départ symétrique : 0 pour le noir", "obtenu " + evalBlack);
+
+        b = board("A1", "F6"); // rouge dans un coin : 9 déplacements, noir au centre : 24
+        evalRed = Evaluator.evaluate(b, RED);
+        evalBlack = Evaluator.evaluate(b, BLACK);
+        check(evalRed == -15 && evalBlack == 15, "mobilité du joueur moins celle de l'adversaire",
+                "rouge " + evalRed + ", noir " + evalBlack);
     }
 
-    
-    /**
-     * Tests de l'algorithme Minimax (CP1-09).
-     */
+    /** Minimax à profondeur fixe (CP1-09) : coup valide, plateau intact, coup gagnant trouvé, cas limites. */
     static void minimax() {
+        final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
 
-        final int RED = GameConnection.RED;
-        final int BLACK = GameConnection.BLACK;
-
-        // TEST 1 : Minimax retourne un coup valide
         Board b = board("G1", "F12");
-
-        List<Move> legalMoves = MoveGenerator.moves(b, RED);
-
+        int[] initial = b.cells.clone();
         Move best = AlphaBeta.bestMove(b, RED, 1);
+        check(MoveGenerator.moves(b, RED).contains(best), "profondeur 1 : coup valide au départ",
+                best == null ? "null" : best.notation(b));
+        check(Arrays.equals(b.cells, initial) && b.destroyed == 0 && b.pawn[RED] == sq("G1")
+                && b.pawn[BLACK] == sq("F12"), "profondeur 1 : plateau intact après la recherche");
 
-        check(
-            best != null && legalMoves.contains(best),
-            "Minimax retourne un coup valide",
-            best == null ? "null" : best.notation(b)
-        );
+        b = board("A1", "L12", "A2", "B1", "C3"); // rouge n'a qu'un déplacement, vers B2 : recherche courte
+        initial = b.cells.clone();
+        best = AlphaBeta.bestMove(b, RED, 2);
+        check(MoveGenerator.moves(b, RED).contains(best), "profondeur 2 : coup valide",
+                best == null ? "null" : best.notation(b));
+        check(Arrays.equals(b.cells, initial) && b.destroyed == 3 && b.pawn[RED] == sq("A1")
+                && b.pawn[BLACK] == sq("L12"), "profondeur 2 : plateau intact après la recherche");
 
-        // TEST 2 : Un joueur isolé ne peut pas jouer
-        b = board("A1", "L12", "A2", "B1", "B2");
+        // Le pion adverse en A12 ne peut sortir que par B11 : y poser son pion (depuis D9) l'isole
+        for (int player : new int[] {RED, BLACK})
+            for (int depth = 1; depth <= 2; depth++) {
+                b = player == RED ? board("D9", "A12", "A11", "B12") : board("A12", "D9", "A11", "B12");
+                pendingTurn = player;
+                best = AlphaBeta.bestMove(b, player, depth);
+                check(best != null && best.to() == sq("B11"), (player == RED ? "rouge" : "noir") + ", profondeur "
+                        + depth + " : coup gagnant trouvé", best == null ? "null" : best.notation(b));
+            }
 
-        Move noMove = AlphaBeta.bestMove(b, RED, 2);
-
-        check(
-            noMove == null,
-            "Minimax : rouge isolé ne peut pas jouer"
-        );
-
-        // TEST 3 : Même vérification pour le joueur noir
-        b = board("L12", "A1", "A2", "B1", "B2");
-
-        noMove = AlphaBeta.bestMove(b, BLACK, 2);
-
-        check(
-            noMove == null,
-            "Minimax : noir isolé ne peut pas jouer"
-        );
-
-        // TEST 4 : Minimax maximise l'évaluation
-        // à profondeur 1
-        b = board("G1", "F12");
-
-        legalMoves = MoveGenerator.moves(b, RED);
-
-        int maxScore = Integer.MIN_VALUE;
-
-        for (Move move : legalMoves) {
-            b.play(move);
-
-            int score = MoveGenerator.moves(b, BLACK).isEmpty()
-                ? Evaluator.WIN
-                : Evaluator.evaluate(b, RED);
-
-            maxScore = Math.max(maxScore, score);
-
-            b.undo(move);
+        // Tout est détruit sauf 6 cases. Rouge (D2) doit aller en C1 ; s'il détruit B1 ou B2, le noir (A1) bloque
+        // ou détruit sa dernière sortie au coup suivant. La profondeur 1 tombe dans le piège, la profondeur 2 l'évite.
+        List<String> trap = new ArrayList<>();
+        for (int sq = 0; sq < 144; sq++)
+            if (!List.of("A1", "A3", "B1", "B2", "C1", "D2").contains(name(sq)))
+                trap.add(name(sq));
+        for (int depth = 2; depth <= 3; depth++) {
+            b = board("D2", "A1", trap.toArray(new String[0]));
+            best = AlphaBeta.bestMove(b, RED, depth);
+            check(best != null && best.notation(b).equals("D2-C1-A3"), "profondeur " + depth
+                    + " : évite le coup après lequel l'adversaire l'isole", best == null ? "null" : best.notation(b));
         }
 
-        best = AlphaBeta.bestMove(b, RED, 1);
-
-        b.play(best);
-        int bestScore = MoveGenerator.moves(b, BLACK).isEmpty()
-            ? Evaluator.WIN
-            : Evaluator.evaluate(b, RED);
-        b.undo(best);
-
-        check(
-            bestScore == maxScore,
-            "Minimax choisit le score maximal",
-            "score choisi = " + bestScore
-                + ", maximum attendu = " + maxScore
-        );
-
-        // TEST 5 : Minimax ne modifie pas le plateau
-        b = board("G1", "F12");
-
-        int[] initialCells = b.cells.clone();
-        int[] initialPawns = b.pawn.clone();
-        int initialDestroyed = b.destroyed;
-
-        AlphaBeta.bestMove(b, RED, 1);
-
-        check(
-            Arrays.equals(b.cells, initialCells)
-                && Arrays.equals(b.pawn, initialPawns)
-                && b.destroyed == initialDestroyed,
-            "Minimax restaure le plateau après recherche"
-        );
-
-        // TEST 6 : Recherche à profondeur 2
-        // Plateau contraint pour limiter le nombre
-        // de branches explorées
-        b = board("A1", "L12", "A2", "B1", "C3");
-
-        initialCells = b.cells.clone();
-        initialPawns = b.pawn.clone();
-        initialDestroyed = b.destroyed;
-
-        best = AlphaBeta.bestMove(b, RED, 2);
-
-        check(
-            best != null
-                && MoveGenerator.moves(b, RED).contains(best),
-            "Minimax profondeur 2 retourne un coup valide"
-        );
-
-        check(
-            Arrays.equals(b.cells, initialCells)
-                && Arrays.equals(b.pawn, initialPawns)
-                && b.destroyed == initialDestroyed,
-            "Minimax profondeur 2 restaure le plateau"
-        );
-
-        // TEST 7 : Profondeur invalide
-        final Board testBoard = b;
-
-        checkRejected(
-            () -> AlphaBeta.bestMove(testBoard, RED, 0),
-            "Minimax refuse profondeur 0"
-        );
+        check(AlphaBeta.bestMove(board("A1", "L12", "A2", "B1", "B2"), RED, 2) == null, "rouge isolé : aucun coup");
+        check(AlphaBeta.bestMove(board("L12", "A1", "A2", "B1", "B2"), BLACK, 2) == null, "noir isolé : aucun coup");
+        checkRejected(() -> AlphaBeta.bestMove(board("G1", "F12"), RED, 0), "profondeur 0 refusée");
     }
-
 }
