@@ -167,7 +167,7 @@ Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un
 
 ## Tests
 
-Les tests du moteur de jeu sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-07).
+Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-09).
 
 - `java Build.java test` affiche seulement les vérifications en échec, avec leur groupe, le résultat attendu et le résultat obtenu, puis un bilan (nombre de vérifications et durée). La commande se termine avec le code 1 s'il y a au moins un échec.
 - `java Build.java test --debug` affiche en plus chaque vérification réussie avec ce que le moteur a produit (par exemple la liste des cases d'arrivée), le bilan et la durée de chaque groupe, et des statistiques sur les parties aléatoires, dont le nombre moyen de coups possibles par position (facteur de branchement de la recherche).

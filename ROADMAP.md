@@ -80,6 +80,7 @@ final class MoveGenerator {
 }
 
 final class Evaluator {
+    static final int WIN = 1_000_000;                // position gagnée (-WIN : perdue), plus grand que toute mobilité
     static int evaluate(Board b, int player);        // positive si la position est favorable à player
 }
 
@@ -93,7 +94,7 @@ final class AlphaBeta {
 | ID | Tâche | Dépend de | Responsable | Statut |
 |---|---|---|---|---|
 | [S-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/1) | Créer le dépôt GitHub, le README, la ROADMAP et les règles d'équipe | - | @DHMPROG | Terminé |
-| [S-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/2) | Chaque membre : cloner le dépôt, configurer l'IDE, compiler et connecter le client au serveur | S-01 | @DHMPROG | En cours (1 membre sur 3) |
+| [S-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/2) | Chaque membre : cloner le dépôt, configurer l'IDE, compiler et connecter le client au serveur | S-01 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
 | [S-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/3) | Compléter la section Équipe du README et le numéro d'équipe (eq307) | S-01 | @DHMPROG | Terminé |
 | [S-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/4) | S'entendre sur l'architecture et les signatures des classes de base | S-01 | @DHMPROG | Terminé |
 | [S-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/5) | Clarifier les règles ambiguës avec le serveur ou le chargé de laboratoire | S-02 | @DHMPROG | Terminé |
@@ -111,8 +112,8 @@ Objectif : démontrer un programme fonctionnel avec l'algorithme Minimax, l'éla
 | [CP1-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/10) | Générateur des cases à détruire selon la phase de jeu | CP1-01 | @DHMPROG | Terminé |
 | [CP1-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/11) | Générateur de coups complets (déplacement + destruction) | CP1-04, CP1-05 | @DHMPROG | Terminé |
 | [CP1-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/12) | Tests du générateur de coups | CP1-06 | @DHMPROG | Terminé |
-| [CP1-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/13) | Fonction d'évaluation statique de base | CP1-06 | - | À faire |
-| [CP1-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/14) | Algorithme Minimax à profondeur fixe | CP1-03, CP1-06, CP1-08 | - | À faire |
+| [CP1-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/13) | Fonction d'évaluation statique de base | CP1-06 | @PeetaBread | En revue |
+| [CP1-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/14) | Algorithme Minimax à profondeur fixe | CP1-03, CP1-06, CP1-08 | @SillyBiIIy | En revue |
 | [CP1-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/15) | Élagage alpha-bêta | CP1-09 | - | À faire |
 | [CP1-11](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/16) | Intégration de l'IA dans Client.java | CP1-03, CP1-10 | - | À faire |
 | [CP1-12](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/17) | Affichage console du plateau pour le débogage | CP1-01 | - | À faire |
@@ -176,3 +177,7 @@ Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code 
 | 2026-11-08 | @DHMPROG | S-04 | Signatures des classes de base et squelettes dans `client/` |
 | 2026-11-08 | @DHMPROG | S-02 | Client compilé, `Client-eq307.jar` généré et premier coup joué à la console contre le serveur (niveau 1) |
 | 2026-11-08 | @DHMPROG | S-05 | Règles ambiguës tranchées en faisant jouer deux clients Réseau l'un contre l'autre (près de 300 parties, voir README) |
+| 2026-11-09 | @PeetaBread, @SillyBiIIy | S-02 | Dépôt cloné, client compilé et connecté au serveur sur leur poste |
+| 2026-11-09 | @PeetaBread | CP1-08 | Fonction d'évaluation : mobilité du joueur moins celle de l'adversaire, `WIN` et `-WIN` pour les positions gagnées et perdues, et ses tests |
+| 2026-11-09 | @SillyBiIIy | CP1-09 | Minimax à profondeur fixe dans `AlphaBeta`, qui préfère la victoire la plus rapide et la défaite la plus lente, et ses tests |
+| 2026-11-09 | @DHMPROG | CP1-08, CP1-09 | Revue : la recherche ne s'arrêtait pas à la profondeur demandée (les tests ne se terminaient pas) et le noeud MIN passait le mauvais joueur ; correction et test d'un piège que seule la profondeur 2 évite |
