@@ -22,7 +22,7 @@ final class AlphaBeta {
         // TODO CP2-01 : respecter le temps alloué par coup (ajouter une échéance en paramètre)
         if (depth < 1)
             throw new IllegalArgumentException("La profondeur doit être au moins 1 : " + depth);
-
+        
         Move best = null;
         int bestScore = Integer.MIN_VALUE;
         for (Move m : MoveGenerator.moves(b, player)) {
@@ -70,4 +70,107 @@ final class AlphaBeta {
         }
         return best;
     }
+
+    /**
+     * l'algorithme Alpha-Beta.
+     *
+     * @param b Plateau actuel
+     * @param player Joueur MAX (RED ou BLACK)
+     * @param depth Profondeur maximale
+     * @return Meilleur coup, ou null si aucun coup possible
+     */
+    static Move bestMoveAlphaBeta(Board b, int player, int depth) {
+        if (depth < 1)
+            throw new IllegalArgumentException("La profondeur doit être au moins 1 : " + depth);
+
+        List<Move> availableMoves = MoveGenerator.moves(b, player);
+        Move bestMove = null;
+        int bestScore = Integer.MIN_VALUE;
+        int alpha = Integer.MIN_VALUE;
+        int beta = Integer.MAX_VALUE;
+
+        for (Move m : availableMoves) {
+            b.play(m);
+            int score;
+            try {
+                score = alphaBeta(b, false, player, depth - 1, alpha, beta);
+            } finally {
+                b.undo(m);
+            }
+            if (bestMove == null || score > bestScore) {
+                bestMove = m;
+                bestScore = score;
+            }
+            alpha = Math.max(alpha, bestScore);
+        }
+        return bestMove;
+    }
+
+
+    /**
+     *  Alpha-Beta récursif.
+     *
+     * @param b Plateau actuel
+     * @param isMax True si c'est le tour de MAX
+     * @param player Joueur MAX (ne change jamais)
+     * @param depth Profondeur restante
+     * @param alpha Meilleur score garanti pour MAX
+     * @param beta Meilleur score garanti pour MIN
+     * @return Score de la position
+     */
+    private static int alphaBeta(Board b, boolean isMax, int player, int depth, int alpha, int beta) {
+        
+        int currentPlayer = isMax ? player : 1 - player;
+
+        List<Move> availableMoves = MoveGenerator.moves(b, isMax ? player : 1 - player);
+        if (availableMoves.isEmpty())
+            return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
+        if (depth == 0)
+            return Evaluator.evaluate(b, player);
+
+        if (isMax) {
+            int bestScore = Integer.MIN_VALUE;
+
+            for (Move m : availableMoves) {
+                b.play(m);
+                int score;
+
+                try {
+                    score = alphaBeta(b, false, player, depth - 1, alpha, beta);
+                } finally {
+                    b.undo(m);
+                }
+
+                bestScore = Math.max(bestScore, score);
+                alpha = Math.max(alpha, bestScore);
+                if (beta <= alpha) {
+                    break; // élagage
+                }
+            }
+
+            return bestScore;
+        } else {
+            int bestScore = Integer.MAX_VALUE;
+
+            for (Move m : availableMoves) {
+                b.play(m);
+                int score;
+
+                try {
+                    score = alphaBeta(b, true, player, depth - 1, alpha, beta);
+                } finally {
+                    b.undo(m);
+                }
+
+                bestScore = Math.min(bestScore, score);
+                beta = Math.min(beta, bestScore);
+                if (beta <= alpha) {
+                    break; // élagage
+                }
+            }
+
+            return bestScore;
+        }
+    }
+
 }

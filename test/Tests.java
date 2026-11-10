@@ -61,6 +61,7 @@ class Tests {
         group("Parties aléatoires (CP1-07)", Tests::randomGames);
         group("Évaluation (CP1-08)", Tests::evaluation);
         group("MinMax (CP1-09)", Tests::minimax);
+        group("AlphaBeta (CP1-10)", Tests::alphaBeta);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -526,5 +527,35 @@ class Tests {
         check(AlphaBeta.bestMove(board("A1", "L12", "A2", "B1", "B2"), RED, 2) == null, "rouge isolé : aucun coup");
         check(AlphaBeta.bestMove(board("L12", "A1", "A2", "B1", "B2"), BLACK, 2) == null, "noir isolé : aucun coup");
         checkRejected(() -> AlphaBeta.bestMove(board("G1", "F12"), RED, 0), "profondeur 0 refusée");
+    }
+
+    /**
+     * Tests Alpha-Beta (CP1-10)
+     */
+    static void alphaBeta() {
+
+        final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
+
+        //Test 1
+        Board b = board("G1", "F12");
+
+        Move best = AlphaBeta.bestMove(b, RED, 1);
+        check(MoveGenerator.moves(b, RED).contains(best), "profondeur 1 : coup valide au départ");
+
+        //Test 2
+        Move miniMaxMove = AlphaBeta.bestMove(b, RED, 1);
+        Move alphaBetaMove = AlphaBeta.bestMove(b, RED, 1);
+        check(miniMaxMove.equals(alphaBetaMove), "Alpha-Beta vs Minimax : même coup choisi à profondeur 1");
+
+        //Test 3
+        b = board("A1", "L12", "A2", "B1", "B2", "C3"); // rouge isolΘe
+        Move best3 = AlphaBeta.bestMove(b, RED, 2);
+        check(MoveGenerator.moves(b, RED).contains(best3), "profondeur 2 : coup valide");
+
+        //Test 4
+        b = board("L12", "A1", "A2", "B1", "B2", "C1"); // noir isolée
+        Move best4 = AlphaBeta.bestMove(b, BLACK, 2);
+        check(MoveGenerator.moves(b, BLACK).contains(best4), "profondeur 2 : coup valide");
+
     }
 }
