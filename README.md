@@ -73,14 +73,18 @@ Le but est d'isoler l'adversaire. Le premier joueur qui ne peut plus déplacer s
 - Jouer plusieurs parties consécutives sans être redémarré.
 - S'exécuter avec la commande `java -jar Client-eq307.jar`. Toute non-conformité du nom ou de l'exécution peut coûter jusqu'à la totalité des points.
 
-### Points à clarifier
+### Règles vérifiées contre le serveur
 
-Ces cas ne sont pas décrits explicitement dans l'énoncé. Ils sont à vérifier avec le serveur ou auprès du chargé de laboratoire (tâche S-05 de la feuille de route).
+Ces cas ne sont pas décrits explicitement dans l'énoncé. Ils ont été tranchés le 8 novembre 2026 (tâche S-05) en faisant jouer deux clients Réseau l'un contre l'autre sur le serveur, pendant près de 300 parties : tous les coups produits par `MoveGenerator` ont été acceptés, et des dizaines de milliers de coups hors générateur ont été refusés (message 4).
 
-- Le pion adverse bloque-t-il le déplacement comme une case détruite ?
-- Une case à détruire doit-elle être « visible » depuis le pion adverse (aucune case détruite entre les deux), ou la distance suffit-elle ?
-- Le nombre de cases détruites qui détermine la phase est-il compté avant le coup en cours ?
-- Que se passe-t-il si un joueur peut se déplacer mais qu'aucune case n'est destructible ?
+- **Le pion adverse bloque le déplacement** comme une case détruite : on ne peut ni le traverser ni s'y arrêter.
+- **Aucune ligne de vue n'est exigée** pour détruire : une case à la bonne distance peut être détruite même si une case détruite ou un pion se trouve entre elle et le pion adverse.
+- **La phase dépend du nombre de cases détruites avant le coup en cours** : avec 9 cases détruites, on est encore en phase 1 ; avec 19, encore en phase 2.
+- **Les cases destructibles se calculent « pion soulevé »**, c'est-à-dire sur le plateau où le pion qui joue a quitté sa case de départ mais n'est pas encore posé :
+  - la case que le pion vient de quitter peut être détruite ;
+  - la case d'arrivée compte comme libre pour choisir la distance (le repli de 3 à 2 puis à 1 n'a lieu que si aucune case libre n'existe à la distance demandée, case d'arrivée comprise) ;
+  - la case d'arrivée ne peut pas être détruite. Un déplacement dont la seule case destructible serait sa propre case d'arrivée est donc refusé par le serveur, quelle que soit la case détruite proposée.
+- Le cas d'un joueur qui peut déplacer son pion mais n'a aucun coup complet valide n'a pas été observé. `MoveGenerator.moves` retourne alors une liste vide : l'IA doit traiter cette position comme perdue.
 
 ## Protocole de communication
 
@@ -89,11 +93,11 @@ Chaque message du serveur commence par un code de commande.
 | Code | Signification | Exemple |
 |---|---|---|
 | 0 | Nouvelle partie : version du protocole, lignes, colonnes, temps par coup (ms), couleur (0 rouge, 1 noir) | `0 2 12 12 5000 0` |
-| 1 | Premier message au joueur rouge, suivi des 144 cases du plateau initial | `1 0 0 0 0 0 3 0 ...` |
+| 1 | Premier message au joueur rouge, suivi des 144 cases du plateau initial. Le rouge doit alors jouer son premier coup | `1 0 0 0 0 0 3 0 ...` |
 | 2 | Premier message au joueur noir, suivi des 144 cases du plateau initial | `2 0 0 0 0 0 3 0 ...` |
-| 3 | Demande du prochain coup, suivi du dernier coup adverse | `3 G1-E3-C12` |
+| 3 | Demande du prochain coup, suivi du dernier coup adverse | `3 G1 - E3 - C12` |
 | 4 | Le coup envoyé est invalide, le serveur attend un nouveau coup | `4` |
-| 5 | Fin de partie : `WIN`, `LOSS`, `DRAW` ou `TIMEOUT`, suivi du dernier coup | `5 WIN G1-E3-C12` |
+| 5 | Fin de partie : `WIN`, `LOSS`, `DRAW` ou `TIMEOUT`, suivi du dernier coup | `5 WIN G1 - E3 - C12` |
 
 Valeurs des cases du plateau :
 
@@ -104,20 +108,25 @@ Valeurs des cases du plateau :
 | 3 | Pion noir |
 | 5 | Pion rouge |
 
-Le plateau est transmis ligne par ligne en commençant par la rangée 12 (haut du plateau). Dans `Client.java`, la case lue est stockée dans `board[x][y]`, où `x` est la colonne (`0` = `A`) et `y` l'indice de ligne dans le message (`0` = rangée 12, donc rangée = 12 - y).
+Le plateau est transmis ligne par ligne en commençant par la rangée 12 (haut du plateau). La classe `Board` conserve les cases dans l'ordre du message : la case de la colonne `x` (`0` = `A`) et de la ligne `y` (`0` = rangée 12, donc rangée = 12 - y) est à l'indice `y * 12 + x` de `Board.cells`.
 
-Un coup est composé de trois cases : départ, arrivée, case détruite. Le serveur accepte les formats `G1-E3-C12` et `G1E3C12`. Quand le client joue les rouges, le premier message `3` contient le coup factice `A8-A8`, puisque l'adversaire n'a pas encore joué.
+Un coup est composé de trois cases : départ, arrivée, case détruite. Le serveur accepte les formats `G1-E3-C12` et `G1E3C12`, mais il transmet les coups avec des espaces (`G1 - E3 - C12`) ; `Move.parse` lit ces trois formats.
+
+L'énoncé indique que le rouge reçoit le coup factice `3 A8-A8` avant son premier coup. Le serveur actuel (protocole 2) ne l'envoie pas : le rouge doit jouer dès la réception du message `1`, comme le fait `Client.java`. `Move.parse` reconnaît tout de même `A8-A8` (il retourne `null`) au cas où une autre version du serveur l'enverrait.
 
 ## Structure du dépôt
 
-- `client/Client.java` : point d'entrée (`main`). Exemple d'utilisation de `GameConnection` à modifier pour intégrer l'IA.
+- `client/Client.java` : point d'entrée (`main`). Suit la partie sur un `Board`, joue les coups choisis par `AlphaBeta` et affiche après chacun de ses coups le temps de recherche, le nombre de positions explorées (`AlphaBeta.nodes`) et le plateau (`Board.toString`).
 - `client/GameConnection.java` : gestion du protocole réseau, fournie par le cours. Ne devrait pas avoir à être modifiée.
+- `client/Board.java`, `Move.java`, `MoveGenerator.java`, `Evaluator.java`, `AlphaBeta.java` : moteur de jeu et IA.
+- `test/Tests.java` : tests du moteur de jeu ; `test/Demo.java` : démonstration en direct contre le serveur.
+- `Build.java` : commandes du projet (tests, génération du `.jar`, lancement du client).
 - `isolation.pdf` : énoncé du laboratoire.
 - `ROADMAP.md` : tâches par point de contrôle, responsables et journal des contributions.
 - `CONTRIBUTING.md` : règles de travail en équipe.
 - `.github/` : gabarits d'issues et de pull requests.
 
-L'architecture prévue pour l'IA (classes `Board`, `Move`, `MoveGenerator`, `Evaluator`, `AlphaBeta`) est décrite dans [ROADMAP.md](ROADMAP.md#architecture-proposée).
+L'architecture et les signatures de ces classes sont décrites dans [ROADMAP.md](ROADMAP.md#architecture-proposée).
 
 ## Installation
 
@@ -136,32 +145,77 @@ La configuration de l'IDE (`.idea/`, `*.iml`) n'est pas versionnée afin d'évit
 
 ## Compilation et exécution
 
-Depuis la racine du dépôt :
+Depuis la racine du dépôt, avec un JDK 17 ou plus récent (aucun autre outil à installer) :
 
-```sh
-javac -encoding UTF-8 --release 17 -d out client/*.java
-jar --create --file Client-eq307.jar --main-class Client -C out .
-java -jar Client-eq307.jar [hote] [port]
-```
+| Commande | Effet |
+|---|---|
+| `java Build.java test` | Compile et lance les tests |
+| `java Build.java test --debug` | Idem, avec le détail de chaque vérification |
+| `java Build.java test --plateaux` | Idem, et écrit les positions testées pour les ouvrir dans le serveur |
+| `java Build.java jar` | Génère `Client-eq307.jar` |
+| `java Build.java run [hote] [port]` | Génère `Client-eq307.jar` puis lance le client |
+| `java Build.java demo [pause en ms]` | Fait jouer deux joueurs au hasard contre le serveur, pour suivre les coups en direct |
+| `java Build.java demo [pause en ms] --solo` | Un seul joueur au hasard, contre un humain ou l'ordinateur du serveur |
 
-Par défaut, le client se connecte à `localhost` sur le port `8888`.
+`Build.java` joue le rôle des scripts d'un `package.json`. Il appelle `javac` et `jar` directement depuis le JDK, donc la commande `jar` n'a pas besoin d'être dans le `PATH` (elle n'y est souvent pas sous Windows). Chaque commande se termine avec le code 1 en cas d'échec.
 
-L'option `--release 17` garantit que le `.jar` s'exécute aussi sur une machine du laboratoire équipée d'une version de Java plus ancienne que celle utilisée pour compiler.
+Par défaut, le client se connecte à `localhost` sur le port `8888`. Une fois le `.jar` généré, `java -jar Client-eq307.jar [hote] [port]` le lance directement, comme lors de la correction.
 
-Sous Windows, la commande `jar` n'est pas toujours dans le `PATH`. Elle se trouve dans le dossier `bin` du JDK, par exemple `"C:\Program Files\Java\jdk-26.0.1\bin\jar.exe"`. Il est aussi possible de générer le `.jar` depuis IntelliJ (`File > Project Structure > Artifacts > + > JAR > From modules with dependencies`, classe principale `Client`).
+La compilation utilise l'option `--release 17` : le `.jar` s'exécute aussi sur une machine du laboratoire équipée de Java 17, même s'il a été compilé avec une version plus récente.
 
 Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un point de contrôle ou pour le tournoi est publié dans une release GitHub (voir [CONTRIBUTING.md](CONTRIBUTING.md#7-versions-remises)).
+
+## Tests
+
+Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12). Le groupe CP1-10 vérifie aussi qu'alpha-bêta choisit le même coup que Minimax à profondeur égale en explorant moins de positions, sur des positions de parties aléatoires.
+
+- `java Build.java test` affiche seulement les vérifications en échec, avec leur groupe, le résultat attendu et le résultat obtenu, puis un bilan (nombre de vérifications et durée). La commande se termine avec le code 1 s'il y a au moins un échec.
+- `java Build.java test --debug` affiche en plus chaque vérification réussie avec ce que le moteur a produit (par exemple la liste des cases d'arrivée), le bilan et la durée de chaque groupe, et des statistiques sur les parties aléatoires, dont le nombre moyen de coups possibles par position (facteur de branchement de la recherche).
+
+Les tests sont compilés dans `build/`, séparément de `out/`, pour ne pas se retrouver dans le `.jar`. Dans IntelliJ, marquer le dossier `test` comme `Test Sources Root` puis exécuter la méthode `main` de `Tests`, avec `--debug` comme argument du programme pour le mode détaillé.
+
+### Voir une position de test dans le serveur
+
+1. `java Build.java test --plateaux` écrit chaque position testée dans `build/plateaux/`, dans un fichier nommé d'après la vérification, par exemple `CP1-04-02 figure 2 (b), les cases détruites bloquent.brd`. Avec `--debug` en plus, chaque vérification affiche le nom de son fichier.
+2. Dans `BoardGame.exe`, mettre les deux joueurs sur `Humain` pour pouvoir jouer à la main.
+3. Cliquer sur la petite flèche à droite du bouton Start, puis `Démarrer depuis un plateau...`, et choisir le fichier dans `build/plateaux/`.
+4. La position s'affiche, avec le bon joueur au trait. On peut y jouer des coups à la main pour voir ce que le serveur accepte.
+
+Format d'un fichier `.brd` (vérifié en chargeant des fichiers dans le serveur) : une première ligne avec le joueur qui doit jouer (`0` rouge, `1` noir), puis les 12 rangées, de la rangée 12 à la rangée 1, avec les mêmes valeurs que le protocole (`0` libre, `1` détruite, `3` pion noir, `5` pion rouge), séparées par des espaces.
 
 ## Tester contre le serveur
 
 1. Lancer `isolation-win11/boardgame/BoardGame.exe`.
 2. Choisir `Réseau` pour le joueur que doit incarner le client et `Ordinateur` (niveau 1, 2 ou 3) pour l'autre.
 3. Vérifier le port (8888 par défaut) puis cliquer sur `Start`.
-4. Lancer le client : `java -jar Client-eq307.jar`.
+4. Lancer le client : `java Build.java run` (ou `java -jar Client-eq307.jar` si le `.jar` est déjà généré).
 
 Lors d'une partie entre deux joueurs réseau, le client connecté depuis le plus longtemps joue les rouges.
 
+### Voir une partie en direct
+
+`java Build.java demo` connecte un ou deux joueurs au serveur, qui jouent des coups valides choisis au hasard parmi ceux de `MoveGenerator`. Une pause entre les coups (500 ms par défaut) permet de suivre la partie coup par coup dans la fenêtre du serveur, et la console affiche chaque coup avec le nombre de coups possibles et de cases détruites.
+
+1. Dans `BoardGame.exe`, choisir les joueurs et le nombre de parties, puis cliquer sur `Start` :
+   - les deux joueurs sur `Réseau` : la démo joue les deux couleurs ;
+   - un seul joueur sur `Réseau` et l'autre sur `Humain` (on joue à la souris dans le serveur) ou `Ordinateur` (niveau 1, 2 ou 3) : la démo joue la couleur du joueur `Réseau`.
+2. Lancer `java Build.java demo` (deux joueurs Réseau) ou `java Build.java demo --solo` (un seul). Ajouter une pause en millisecondes pour ralentir, par exemple `java Build.java demo 1500 --solo`.
+3. À la fin des parties, arrêter la démo avec Ctrl+C.
+
+Le serveur fourni par le cours plante parfois (erreur dans `Qt6Core.dll`) quand des clients se déconnectent brusquement, surtout les deux joueurs à la fois : il suffit alors de le relancer.
+
+La pause est limitée à la moitié du temps par coup du serveur, pour ne jamais perdre au temps. `test/Demo.java` suit le même déroulement que `Client` (lecture du plateau, application du coup adverse puis du sien, parties enchaînées sans redémarrer), mais avec des coups au hasard au lieu de `AlphaBeta.bestMove`.
+
 Pour évaluer une modification de l'IA, utiliser le mode batch : régler le nombre de parties avant de démarrer. Le serveur enchaîne les parties et affiche le nombre de victoires de chaque couleur et de parties nulles. Une seule partie ne permet pas de conclure, il faut comparer sur un nombre suffisant de parties, en jouant les deux couleurs.
+
+## Démonstration du point de contrôle 1
+
+À montrer : Minimax, l'élagage alpha-bêta et la fonction d'évaluation statique. Le `.jar` utilisé est celui de la release `cp1`.
+
+1. `java Build.java test --debug` : le détail des groupes CP1-08 (évaluation), CP1-09 (Minimax) et CP1-10 (alpha-bêta) montre le coup gagnant trouvé, le piège évité à la profondeur 2, et qu'alpha-bêta choisit le même coup que Minimax en explorant environ 30 % de ses positions.
+2. Dans `BoardGame.exe`, rouge sur `Réseau` et noir sur `Ordinateur` niveau 1, puis `Start`.
+3. `java -jar Client-eq307.jar` : après chacun de ses coups, le client affiche le coup, le temps de recherche, le nombre de positions explorées et le plateau, identique à celui de la fenêtre du serveur.
+4. Recommencer avec le client en noir.
 
 ## Barème
 

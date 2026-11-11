@@ -50,17 +50,56 @@ Découper le client en classes indépendantes permet de travailler en parallèle
 | `AlphaBeta` | Minimax, élagage alpha-bêta, approfondissement itératif, gestion du temps | CP1-09, CP1-10, CP2-01, CP2-02, T-01, T-04 |
 | `Client` | Boucle réseau : lit les messages du serveur et appelle l'IA | CP1-11, CP2-04, CP2-05 |
 
-Les signatures retenues seront notées ici une fois la tâche S-04 terminée.
+### Signatures retenues (S-04)
+
+Toutes les classes sont dans `client/`, dans le paquetage par défaut. Un joueur est désigné par `GameConnection.RED` (0) ou `GameConnection.BLACK` (1) ; son adversaire est `1 - joueur`. Une case est désignée par son indice dans `Board.cells`.
+
+```java
+final class Board {
+    static final int EMPTY = 0, DESTROYED = 1, BLACK_PAWN = 3, RED_PAWN = 5; // valeurs du serveur
+    final int cols, rows;
+    final int[] cells;              // case (x, y) à l'indice y * cols + x, y = 0 : rangée du haut (rangée = rows - y)
+    final int[] pawn = new int[2];  // case du pion de chaque joueur
+    int destroyed;                  // nombre de cases détruites
+    Board(int cols, int rows, String data); // data : valeurs reçues avec les messages 1 et 2
+    void play(Move m);              // applique un coup
+    void undo(Move m);              // annule le dernier coup appliqué
+}
+
+record Move(int from, int to, int destroy) {
+    static Move parse(String text, Board b);  // "G1-E3-C12" ou "G1E3C12" ; null pour le coup factice "A8-A8"
+    String notation(Board b);                 // "G1-E3-C12"
+    static int square(String name, Board b);  // "G1" vers indice
+    static String name(int square, Board b);  // indice vers "G1"
+}
+
+final class MoveGenerator {
+    static int[] destinations(Board b, int player);  // cases d'arrivée du pion de player
+    static int[] targets(Board b, int opponent);     // cases destructibles autour du pion adverse
+    static List<Move> moves(Board b, int player);    // coups complets
+}
+
+final class Evaluator {
+    static final int WIN = 1_000_000;                // position gagnée (-WIN : perdue), plus grand que toute mobilité
+    static int evaluate(Board b, int player);        // positive si la position est favorable à player
+}
+
+final class AlphaBeta {
+    static long nodes;                               // positions explorées par la dernière recherche
+    static Move bestMove(Board b, int player, int depth); // alpha-bêta ; la gestion du temps viendra avec CP2-01
+    static Move bestMoveMinimax(Board b, int player, int depth); // Minimax sans élagage, référence des tests
+}
+```
 
 ## Phase 0 - Mise en place
 
 | ID | Tâche | Dépend de | Responsable | Statut |
 |---|---|---|---|---|
 | [S-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/1) | Créer le dépôt GitHub, le README, la ROADMAP et les règles d'équipe | - | @DHMPROG | Terminé |
-| [S-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/2) | Chaque membre : cloner le dépôt, configurer l'IDE, compiler et connecter le client au serveur | S-01 | - | À faire |
+| [S-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/2) | Chaque membre : cloner le dépôt, configurer l'IDE, compiler et connecter le client au serveur | S-01 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
 | [S-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/3) | Compléter la section Équipe du README et le numéro d'équipe (eq307) | S-01 | @DHMPROG | Terminé |
-| [S-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/4) | S'entendre sur l'architecture et les signatures des classes de base | S-01 | - | À faire |
-| [S-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/5) | Clarifier les règles ambiguës avec le serveur ou le chargé de laboratoire | S-02 | - | À faire |
+| [S-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/4) | S'entendre sur l'architecture et les signatures des classes de base | S-01 | @DHMPROG | Terminé |
+| [S-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/5) | Clarifier les règles ambiguës avec le serveur ou le chargé de laboratoire | S-02 | @DHMPROG | Terminé |
 
 ## Phase 1 - Point de contrôle 1
 
@@ -68,19 +107,19 @@ Objectif : démontrer un programme fonctionnel avec l'algorithme Minimax, l'éla
 
 | ID | Tâche | Dépend de | Responsable | Statut |
 |---|---|---|---|---|
-| [CP1-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/6) | Classe Board : plateau 12x12, lecture du plateau initial, positions des pions | S-04 | - | À faire |
-| [CP1-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/7) | Classe Move : lecture et écriture des coups, conversion notation et indices | S-04 | - | À faire |
-| [CP1-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/8) | Appliquer et annuler un coup sur le plateau (make / unmake) | CP1-01, CP1-02 | - | À faire |
-| [CP1-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/9) | Générateur de déplacements : 1 à 3 cases dans les 8 directions | CP1-01 | - | À faire |
-| [CP1-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/10) | Générateur des cases à détruire selon la phase de jeu | CP1-01 | - | À faire |
-| [CP1-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/11) | Générateur de coups complets (déplacement + destruction) | CP1-04, CP1-05 | - | À faire |
-| [CP1-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/12) | Tests du générateur de coups | CP1-06 | - | À faire |
-| [CP1-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/13) | Fonction d'évaluation statique de base | CP1-06 | - | À faire |
-| [CP1-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/14) | Algorithme Minimax à profondeur fixe | CP1-03, CP1-06, CP1-08 | - | À faire |
-| [CP1-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/15) | Élagage alpha-bêta | CP1-09 | - | À faire |
-| [CP1-11](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/16) | Intégration de l'IA dans Client.java | CP1-03, CP1-10 | - | À faire |
-| [CP1-12](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/17) | Affichage console du plateau pour le débogage | CP1-01 | - | À faire |
-| [CP1-13](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/18) | Préparer la démonstration du point de contrôle 1 | CP1-11 | - | À faire |
+| [CP1-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/6) | Classe Board : plateau 12x12, lecture du plateau initial, positions des pions | S-04 | @DHMPROG | Terminé |
+| [CP1-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/7) | Classe Move : lecture et écriture des coups, conversion notation et indices | S-04 | @DHMPROG | Terminé |
+| [CP1-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/8) | Appliquer et annuler un coup sur le plateau (make / unmake) | CP1-01, CP1-02 | @DHMPROG | Terminé |
+| [CP1-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/9) | Générateur de déplacements : 1 à 3 cases dans les 8 directions | CP1-01 | @DHMPROG | Terminé |
+| [CP1-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/10) | Générateur des cases à détruire selon la phase de jeu | CP1-01 | @DHMPROG | Terminé |
+| [CP1-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/11) | Générateur de coups complets (déplacement + destruction) | CP1-04, CP1-05 | @DHMPROG | Terminé |
+| [CP1-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/12) | Tests du générateur de coups | CP1-06 | @DHMPROG | Terminé |
+| [CP1-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/13) | Fonction d'évaluation statique de base | CP1-06 | @PeetaBread | Terminé |
+| [CP1-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/14) | Algorithme Minimax à profondeur fixe | CP1-03, CP1-06, CP1-08 | @SillyBiIIy | Terminé |
+| [CP1-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/15) | Élagage alpha-bêta | CP1-09 | @SillyBiIIy | Terminé |
+| [CP1-11](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/16) | Intégration de l'IA dans Client.java | CP1-03, CP1-10 | @DHMPROG | Terminé |
+| [CP1-12](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/17) | Affichage console du plateau pour le débogage | CP1-01 | @DHMPROG | Terminé |
+| [CP1-13](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/18) | Préparer la démonstration du point de contrôle 1 | CP1-11 | @DHMPROG | Terminé |
 
 Répartition suggérée pour travailler en parallèle après S-04 : une personne sur `Board` et `Move` (CP1-01 à CP1-03, CP1-12), une personne sur le générateur de coups (CP1-04 à CP1-07), une personne sur l'IA (CP1-08 à CP1-10, en commençant par l'évaluation et Minimax sur des squelettes), puis intégration commune (CP1-11).
 
@@ -137,3 +176,15 @@ Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code 
 |---|---|---|---|
 | 2026-10-21 | @DHMPROG | S-01 | Création du dépôt, du README, de la feuille de route et des règles d'équipe |
 | 2026-10-21 | @DHMPROG | S-03 | Section Équipe, numéro d'équipe eq307 et dates des échéances |
+| 2026-11-08 | @DHMPROG | S-04 | Signatures des classes de base et squelettes dans `client/` |
+| 2026-11-08 | @DHMPROG | S-02 | Client compilé, `Client-eq307.jar` généré et premier coup joué à la console contre le serveur (niveau 1) |
+| 2026-11-08 | @DHMPROG | S-05 | Règles ambiguës tranchées en faisant jouer deux clients Réseau l'un contre l'autre (près de 300 parties, voir README) |
+| 2026-11-09 | @PeetaBread, @SillyBiIIy | S-02 | Dépôt cloné, client compilé et connecté au serveur sur leur poste |
+| 2026-11-09 | @PeetaBread | CP1-08 | Fonction d'évaluation : mobilité du joueur moins celle de l'adversaire, `WIN` et `-WIN` pour les positions gagnées et perdues, et ses tests |
+| 2026-11-09 | @SillyBiIIy | CP1-09 | Minimax à profondeur fixe dans `AlphaBeta`, qui préfère la victoire la plus rapide et la défaite la plus lente, et ses tests |
+| 2026-11-09 | @DHMPROG | CP1-08, CP1-09 | Revue : la recherche ne s'arrêtait pas à la profondeur demandée (les tests ne se terminaient pas) et le noeud MIN passait le mauvais joueur ; correction et test d'un piège que seule la profondeur 2 évite |
+| 2026-11-10 | @SillyBiIIy | CP1-10 | Élagage alpha-bêta dans `AlphaBeta`, avec coupure dès que beta <= alpha, et ses tests |
+| 2026-11-10 | @DHMPROG | CP1-10 | Revue : le test « Alpha-Beta vs Minimax » comparait Minimax à lui-même ; vraie comparaison sur des positions de parties aléatoires, tests tactiques de CP1-09 appliqués à alpha-bêta, une seule racine pour les deux recherches et feuilles évaluées sans générer tous les coups (environ 4 fois plus rapide) |
+| 2026-11-10 | @DHMPROG | CP1-11, CP1-12 | 4 parties contre le niveau 1, minuterie de 5 s, profondeur 3 : 1 victoire et 1 défaite dans chaque couleur ; aucun coup refusé, 25 ms par coup en moyenne et 142 ms au plus ; parties enchaînées sur la même connexion, plateau affiché après chaque coup |
+| 2026-11-11 | @DHMPROG | CP1-10, CP1-13 | Nombre de positions explorées (`AlphaBeta.nodes`) affiché par le client et vérifié par les tests : sur les 109 recherches du test, alpha-bêta explore 29 % des positions de Minimax, et le test échoue si l'élagage est désactivé ; scénario de démonstration dans le README |
+| 2026-11-11 | @DHMPROG | CP1-12, CP1-13 | Démonstration répétée avant la séance selon le scénario du README : tests, `.jar` et parties contre le niveau 1, plateau de la console conforme à la fenêtre du serveur |
