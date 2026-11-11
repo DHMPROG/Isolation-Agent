@@ -85,7 +85,8 @@ final class Evaluator {
 }
 
 final class AlphaBeta {
-    static Move bestMove(Board b, int player, int depth); // la gestion du temps viendra avec CP2-01
+    static Move bestMove(Board b, int player, int depth); // alpha-bêta ; la gestion du temps viendra avec CP2-01
+    static Move bestMoveMinimax(Board b, int player, int depth); // Minimax sans élagage, référence des tests
 }
 ```
 
@@ -114,9 +115,9 @@ Objectif : démontrer un programme fonctionnel avec l'algorithme Minimax, l'éla
 | [CP1-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/12) | Tests du générateur de coups | CP1-06 | @DHMPROG | Terminé |
 | [CP1-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/13) | Fonction d'évaluation statique de base | CP1-06 | @PeetaBread | En revue |
 | [CP1-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/14) | Algorithme Minimax à profondeur fixe | CP1-03, CP1-06, CP1-08 | @SillyBiIIy | En revue |
-| [CP1-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/15) | Élagage alpha-bêta | CP1-09 | - | À faire |
-| [CP1-11](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/16) | Intégration de l'IA dans Client.java | CP1-03, CP1-10 | - | À faire |
-| [CP1-12](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/17) | Affichage console du plateau pour le débogage | CP1-01 | - | À faire |
+| [CP1-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/15) | Élagage alpha-bêta | CP1-09 | @SillyBiIIy | En revue |
+| [CP1-11](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/16) | Intégration de l'IA dans Client.java | CP1-03, CP1-10 | @DHMPROG | En revue |
+| [CP1-12](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/17) | Affichage console du plateau pour le débogage | CP1-01 | @DHMPROG | En revue |
 | [CP1-13](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/18) | Préparer la démonstration du point de contrôle 1 | CP1-11 | - | À faire |
 
 Répartition suggérée pour travailler en parallèle après S-04 : une personne sur `Board` et `Move` (CP1-01 à CP1-03, CP1-12), une personne sur le générateur de coups (CP1-04 à CP1-07), une personne sur l'IA (CP1-08 à CP1-10, en commençant par l'évaluation et Minimax sur des squelettes), puis intégration commune (CP1-11).
@@ -181,3 +182,6 @@ Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code 
 | 2026-11-09 | @PeetaBread | CP1-08 | Fonction d'évaluation : mobilité du joueur moins celle de l'adversaire, `WIN` et `-WIN` pour les positions gagnées et perdues, et ses tests |
 | 2026-11-09 | @SillyBiIIy | CP1-09 | Minimax à profondeur fixe dans `AlphaBeta`, qui préfère la victoire la plus rapide et la défaite la plus lente, et ses tests |
 | 2026-11-09 | @DHMPROG | CP1-08, CP1-09 | Revue : la recherche ne s'arrêtait pas à la profondeur demandée (les tests ne se terminaient pas) et le noeud MIN passait le mauvais joueur ; correction et test d'un piège que seule la profondeur 2 évite |
+| 2026-11-10 | @SillyBiIIy | CP1-10 | Élagage alpha-bêta dans `AlphaBeta`, avec coupure dès que beta <= alpha, et ses tests |
+| 2026-11-10 | @DHMPROG | CP1-10 | Revue : le test « Alpha-Beta vs Minimax » comparait Minimax à lui-même ; vraie comparaison sur des positions de parties aléatoires, tests tactiques de CP1-09 appliqués à alpha-bêta, une seule racine pour les deux recherches et feuilles évaluées sans générer tous les coups (environ 4 fois plus rapide) |
+| 2026-11-10 | @DHMPROG | CP1-11, CP1-12 | 4 parties contre le niveau 1, minuterie de 5 s, profondeur 3 : 1 victoire et 1 défaite dans chaque couleur ; aucun coup refusé, 25 ms par coup en moyenne et 142 ms au plus ; parties enchaînées sur la même connexion, plateau affiché après chaque coup |

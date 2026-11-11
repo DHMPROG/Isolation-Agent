@@ -116,7 +116,7 @@ L'énoncé indique que le rouge reçoit le coup factice `3 A8-A8` avant son prem
 
 ## Structure du dépôt
 
-- `client/Client.java` : point d'entrée (`main`). Exemple d'utilisation de `GameConnection` à modifier pour intégrer l'IA.
+- `client/Client.java` : point d'entrée (`main`). Suit la partie sur un `Board`, joue les coups choisis par `AlphaBeta` et affiche le plateau après chacun de ses coups (`Board.toString`).
 - `client/GameConnection.java` : gestion du protocole réseau, fournie par le cours. Ne devrait pas avoir à être modifiée.
 - `client/Board.java`, `Move.java`, `MoveGenerator.java`, `Evaluator.java`, `AlphaBeta.java` : moteur de jeu et IA.
 - `test/Tests.java` : tests du moteur de jeu ; `test/Demo.java` : démonstration en direct contre le serveur.
@@ -167,7 +167,7 @@ Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un
 
 ## Tests
 
-Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-09).
+Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12). Le groupe CP1-10 vérifie aussi qu'alpha-bêta choisit le même coup que Minimax à profondeur égale, sur des positions de parties aléatoires.
 
 - `java Build.java test` affiche seulement les vérifications en échec, avec leur groupe, le résultat attendu et le résultat obtenu, puis un bilan (nombre de vérifications et durée). La commande se termine avec le code 1 s'il y a au moins un échec.
 - `java Build.java test --debug` affiche en plus chaque vérification réussie avec ce que le moteur a produit (par exemple la liste des cases d'arrivée), le bilan et la durée de chaque groupe, et des statistiques sur les parties aléatoires, dont le nombre moyen de coups possibles par position (facteur de branchement de la recherche).
@@ -204,7 +204,7 @@ Lors d'une partie entre deux joueurs réseau, le client connecté depuis le plus
 
 Le serveur fourni par le cours plante parfois (erreur dans `Qt6Core.dll`) quand des clients se déconnectent brusquement, surtout les deux joueurs à la fois : il suffit alors de le relancer.
 
-La pause est limitée à la moitié du temps par coup du serveur, pour ne jamais perdre au temps. `test/Demo.java` suit déjà le déroulement que devra avoir `Client` (CP1-11) : lecture du plateau, application du coup adverse puis du sien, parties enchaînées sans redémarrer. Il suffira d'y remplacer le hasard par `AlphaBeta.bestMove` pour voir l'IA jouer contre elle-même ou contre l'ordinateur du serveur.
+La pause est limitée à la moitié du temps par coup du serveur, pour ne jamais perdre au temps. `test/Demo.java` suit le même déroulement que `Client` (lecture du plateau, application du coup adverse puis du sien, parties enchaînées sans redémarrer), mais avec des coups au hasard au lieu de `AlphaBeta.bestMove`.
 
 Pour évaluer une modification de l'IA, utiliser le mode batch : régler le nombre de parties avant de démarrer. Le serveur enchaîne les parties et affiche le nombre de victoires de chaque couleur et de parties nulles. Une seule partie ne permet pas de conclure, il faut comparer sur un nombre suffisant de parties, en jouant les deux couleurs.
 
