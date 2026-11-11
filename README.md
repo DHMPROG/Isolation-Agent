@@ -116,7 +116,7 @@ L'énoncé indique que le rouge reçoit le coup factice `3 A8-A8` avant son prem
 
 ## Structure du dépôt
 
-- `client/Client.java` : point d'entrée (`main`). Suit la partie sur un `Board`, joue les coups choisis par `AlphaBeta` et affiche le plateau après chacun de ses coups (`Board.toString`).
+- `client/Client.java` : point d'entrée (`main`). Suit la partie sur un `Board`, joue les coups choisis par `AlphaBeta` et affiche après chacun de ses coups le temps de recherche, le nombre de positions explorées (`AlphaBeta.nodes`) et le plateau (`Board.toString`).
 - `client/GameConnection.java` : gestion du protocole réseau, fournie par le cours. Ne devrait pas avoir à être modifiée.
 - `client/Board.java`, `Move.java`, `MoveGenerator.java`, `Evaluator.java`, `AlphaBeta.java` : moteur de jeu et IA.
 - `test/Tests.java` : tests du moteur de jeu ; `test/Demo.java` : démonstration en direct contre le serveur.
@@ -167,7 +167,7 @@ Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un
 
 ## Tests
 
-Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12). Le groupe CP1-10 vérifie aussi qu'alpha-bêta choisit le même coup que Minimax à profondeur égale, sur des positions de parties aléatoires.
+Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12). Le groupe CP1-10 vérifie aussi qu'alpha-bêta choisit le même coup que Minimax à profondeur égale en explorant moins de positions, sur des positions de parties aléatoires.
 
 - `java Build.java test` affiche seulement les vérifications en échec, avec leur groupe, le résultat attendu et le résultat obtenu, puis un bilan (nombre de vérifications et durée). La commande se termine avec le code 1 s'il y a au moins un échec.
 - `java Build.java test --debug` affiche en plus chaque vérification réussie avec ce que le moteur a produit (par exemple la liste des cases d'arrivée), le bilan et la durée de chaque groupe, et des statistiques sur les parties aléatoires, dont le nombre moyen de coups possibles par position (facteur de branchement de la recherche).
@@ -207,6 +207,15 @@ Le serveur fourni par le cours plante parfois (erreur dans `Qt6Core.dll`) quand 
 La pause est limitée à la moitié du temps par coup du serveur, pour ne jamais perdre au temps. `test/Demo.java` suit le même déroulement que `Client` (lecture du plateau, application du coup adverse puis du sien, parties enchaînées sans redémarrer), mais avec des coups au hasard au lieu de `AlphaBeta.bestMove`.
 
 Pour évaluer une modification de l'IA, utiliser le mode batch : régler le nombre de parties avant de démarrer. Le serveur enchaîne les parties et affiche le nombre de victoires de chaque couleur et de parties nulles. Une seule partie ne permet pas de conclure, il faut comparer sur un nombre suffisant de parties, en jouant les deux couleurs.
+
+## Démonstration du point de contrôle 1
+
+À montrer : Minimax, l'élagage alpha-bêta et la fonction d'évaluation statique. Le `.jar` utilisé est celui de la release `cp1`.
+
+1. `java Build.java test --debug` : le détail des groupes CP1-08 (évaluation), CP1-09 (Minimax) et CP1-10 (alpha-bêta) montre le coup gagnant trouvé, le piège évité à la profondeur 2, et qu'alpha-bêta choisit le même coup que Minimax en explorant environ 30 % de ses positions.
+2. Dans `BoardGame.exe`, rouge sur `Réseau` et noir sur `Ordinateur` niveau 1, puis `Start`.
+3. `java -jar Client-eq307.jar` : après chacun de ses coups, le client affiche le coup, le temps de recherche, le nombre de positions explorées et le plateau, identique à celui de la fenêtre du serveur.
+4. Recommencer avec le client en noir.
 
 ## Barème
 

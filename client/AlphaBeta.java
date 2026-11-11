@@ -9,6 +9,12 @@ import java.util.List;
 final class AlphaBeta {
 
     /**
+     * Nombre de positions explorées sous la racine par la dernière recherche. Il montre ce que l'élagage économise :
+     * comparer sa valeur après {@link #bestMove} et après {@link #bestMoveMinimax} sur la même position.
+     */
+    static long nodes;
+
+    /**
      * Cherche le meilleur coup d'un joueur avec l'élagage alpha-bêta. Le coup choisi est le même qu'avec
      * {@link #bestMoveMinimax} à profondeur égale, mais beaucoup moins de positions sont explorées.
      *
@@ -51,6 +57,7 @@ final class AlphaBeta {
         if (depth < 1)
             throw new IllegalArgumentException("La profondeur doit être au moins 1 : " + depth);
 
+        nodes = 0;
         Move best = null;
         int bestScore = Integer.MIN_VALUE;
         for (Move m : MoveGenerator.moves(b, player)) {
@@ -81,6 +88,7 @@ final class AlphaBeta {
      * @return la valeur de la position du point de vue de player
      */
     private static int minMax(Board b, boolean isMax, int player, int depth) {
+        nodes++;
         int toMove = isMax ? player : 1 - player;
         // Feuille : les déplacements suffisent pour savoir si le joueur au trait est bloqué, sans créer tous les coups
         if (depth == 0 && MoveGenerator.destinations(b, toMove).length > 0)
@@ -116,6 +124,7 @@ final class AlphaBeta {
      *         égale à alpha ou au moins égale à beta, du même côté que la valeur de minMax
      */
     private static int alphaBeta(Board b, boolean isMax, int player, int depth, int alpha, int beta) {
+        nodes++;
         int toMove = isMax ? player : 1 - player;
         // Mêmes feuilles et mêmes fins de partie que minMax, pour choisir les mêmes coups
         if (depth == 0 && MoveGenerator.destinations(b, toMove).length > 0)

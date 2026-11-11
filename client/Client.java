@@ -116,7 +116,7 @@ class Client {
         }
         connection.sendMove(move.notation(board));
         System.out.println("Notre coup : " + move.notation(board) + " (" + (System.nanoTime() - start) / 1_000_000
-                + " ms)");
+                + " ms, " + AlphaBeta.nodes + " noeuds)");
         board.play(move);
         System.out.println(board);
     }

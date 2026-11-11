@@ -549,13 +549,15 @@ class Tests {
     }
 
     /**
-     * Alpha-bêta choisit le même coup que Minimax à profondeur égale (CP1-10), sur des positions prises dans des
-     * parties aléatoires. La profondeur 3 est réservée aux positions avec peu de coups, où Minimax reste rapide.
+     * Alpha-bêta choisit le même coup que Minimax à profondeur égale (CP1-10), en explorant moins de positions, sur
+     * des positions prises dans des parties aléatoires. La profondeur 3 est réservée aux positions avec peu de coups,
+     * où Minimax reste rapide.
      */
     static void sameAsMinimax() {
         Random rnd = new Random(2026);
         int searches = 0;
-        long abNs = 0, mmNs = 0;
+        long abNs = 0, mmNs = 0, abNodes = 0, mmNodes = 0;
+        boolean more = false; // alpha-bêta a exploré plus de positions que Minimax sur une recherche
         String diff = null;
         for (int game = 0; game < 4; game++) {
             Board b = board("G1", "F12");
@@ -566,10 +568,13 @@ class Tests {
                 for (int depth = 1; ply % 4 == 0 && depth <= (moves.size() <= 40 ? 3 : 2); depth++) {
                     long start = System.nanoTime();
                     Move ab = AlphaBeta.bestMove(b, player, depth);
-                    long mid = System.nanoTime();
+                    long mid = System.nanoTime(), nodes = AlphaBeta.nodes;
                     Move mm = AlphaBeta.bestMoveMinimax(b, player, depth);
                     abNs += mid - start;
                     mmNs += System.nanoTime() - mid;
+                    abNodes += nodes;
+                    mmNodes += AlphaBeta.nodes;
+                    more |= nodes > AlphaBeta.nodes;
                     searches++;
                     if (!ab.equals(mm) && diff == null)
                         diff = "partie " + game + ", demi-coup " + ply + ", profondeur " + depth + " : alpha-bêta "
@@ -581,6 +586,8 @@ class Tests {
         pendingBoard = null; // positions de parties aléatoires : rien à montrer dans le serveur
         check(diff == null, "même coup que Minimax", diff != null ? diff : searches + " recherches, alpha-bêta "
                 + abNs / 1_000_000 + " ms, Minimax " + mmNs / 1_000_000 + " ms");
+        check(!more && abNodes < mmNodes, "moins de positions explorées que Minimax", "alpha-bêta " + abNodes
+                + " noeuds, Minimax " + mmNodes + " (" + 100 * abNodes / mmNodes + " %)");
     }
 
     /** Affichage du plateau (CP1-12) : lettres des colonnes, rangée 12 en premier, symbole de chaque case. */
