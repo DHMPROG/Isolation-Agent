@@ -9,7 +9,8 @@ import java.util.List;
 final class AlphaBeta {
 
     /**
-     * Cherche le meilleur coup d'un joueur.
+     * Cherche le meilleur coup d'un joueur avec l'élagage alpha-bêta. Le coup choisi est le même qu'avec
+     * {@link #bestMoveMinimax} à profondeur égale, mais beaucoup moins de positions sont explorées.
      *
      * @param b      position actuelle ; elle doit être identique au retour de la méthode
      * @param player joueur qui doit jouer
@@ -18,18 +19,47 @@ final class AlphaBeta {
      * @throws IllegalArgumentException si depth est inférieure à 1
      */
     static Move bestMove(Board b, int player, int depth) {
-        // TODO CP1-10 : élagage alpha-bêta
         // TODO CP2-01 : respecter le temps alloué par coup (ajouter une échéance en paramètre)
+        return search(b, player, depth, true);
+    }
+
+    /**
+     * Même recherche sans élagage (Minimax, CP1-09). Elle sert de référence pour vérifier {@link #bestMove}.
+     *
+     * @param b      position actuelle ; elle doit être identique au retour de la méthode
+     * @param player joueur qui doit jouer
+     * @param depth  profondeur de recherche, en demi-coups, au moins 1
+     * @return le meilleur coup trouvé, ou {@code null} si player n'a aucun coup valide
+     * @throws IllegalArgumentException si depth est inférieure à 1
+     */
+    static Move bestMoveMinimax(Board b, int player, int depth) {
+        return search(b, player, depth, false);
+    }
+
+    /**
+     * Racine de la recherche, commune à Minimax et à alpha-bêta : essaie chaque coup et garde le premier qui obtient
+     * le meilleur score.
+     *
+     * @param b      position actuelle ; elle doit être identique au retour de la méthode
+     * @param player joueur qui doit jouer
+     * @param depth  profondeur de recherche, en demi-coups, au moins 1
+     * @param prune  true pour l'élagage alpha-bêta, false pour Minimax
+     * @return le meilleur coup trouvé, ou {@code null} si player n'a aucun coup valide
+     * @throws IllegalArgumentException si depth est inférieure à 1
+     */
+    private static Move search(Board b, int player, int depth, boolean prune) {
         if (depth < 1)
             throw new IllegalArgumentException("La profondeur doit être au moins 1 : " + depth);
-        
+
         Move best = null;
         int bestScore = Integer.MIN_VALUE;
         for (Move m : MoveGenerator.moves(b, player)) {
             b.play(m);
             int score;
             try {
-                score = minMax(b, false, player, depth - 1);
+                // alpha = meilleur score trouvé : un coup qui ne peut pas faire mieux est abandonné au plus tôt
+                score = prune ? alphaBeta(b, false, player, depth - 1, bestScore, Integer.MAX_VALUE)
+                        : minMax(b, false, player, depth - 1);
             } finally {
                 b.undo(m);
             }
@@ -51,11 +81,13 @@ final class AlphaBeta {
      * @return la valeur de la position du point de vue de player
      */
     private static int minMax(Board b, boolean isMax, int player, int depth) {
-        List<Move> moves = MoveGenerator.moves(b, isMax ? player : 1 - player);
+        int toMove = isMax ? player : 1 - player;
+        // Feuille : les déplacements suffisent pour savoir si le joueur au trait est bloqué, sans créer tous les coups
+        if (depth == 0 && MoveGenerator.destinations(b, toMove).length > 0)
+            return Evaluator.evaluate(b, player);
+        List<Move> moves = MoveGenerator.moves(b, toMove);
         if (moves.isEmpty()) // le joueur au trait ne peut pas jouer et perd ; + depth : préférer la victoire la plus rapide
             return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
-        if (depth == 0)
-            return Evaluator.evaluate(b, player);
 
         int best = isMax ? Integer.MIN_VALUE : Integer.MAX_VALUE;
         for (Move m : moves) {
@@ -72,105 +104,45 @@ final class AlphaBeta {
     }
 
     /**
-     * l'algorithme Alpha-Beta.
+     * Minimax avec élagage alpha-bêta : les coups qui ne peuvent plus changer le résultat ne sont pas explorés.
      *
-     * @param b Plateau actuel
-     * @param player Joueur MAX (RED ou BLACK)
-     * @param depth Profondeur maximale
-     * @return Meilleur coup, ou null si aucun coup possible
+     * @param b      plateau actuel
+     * @param isMax  true si c'est à player de jouer (noeud MAX), false si c'est à son adversaire (noeud MIN)
+     * @param player joueur MAX, celui qui cherche son coup ; il ne change pas pendant la recherche
+     * @param depth  profondeur restante, en demi-coups
+     * @param alpha  meilleur score déjà garanti à MAX ailleurs dans l'arbre
+     * @param beta   meilleur score déjà garanti à MIN ailleurs dans l'arbre
+     * @return la valeur de {@link #minMax} si elle est strictement entre alpha et beta ; sinon une valeur au plus
+     *         égale à alpha ou au moins égale à beta, du même côté que la valeur de minMax
      */
-    static Move bestMoveAlphaBeta(Board b, int player, int depth) {
-        if (depth < 1)
-            throw new IllegalArgumentException("La profondeur doit être au moins 1 : " + depth);
+    private static int alphaBeta(Board b, boolean isMax, int player, int depth, int alpha, int beta) {
+        int toMove = isMax ? player : 1 - player;
+        // Mêmes feuilles et mêmes fins de partie que minMax, pour choisir les mêmes coups
+        if (depth == 0 && MoveGenerator.destinations(b, toMove).length > 0)
+            return Evaluator.evaluate(b, player);
+        List<Move> moves = MoveGenerator.moves(b, toMove);
+        if (moves.isEmpty())
+            return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
 
-        List<Move> availableMoves = MoveGenerator.moves(b, player);
-        Move bestMove = null;
-        int bestScore = Integer.MIN_VALUE;
-        int alpha = Integer.MIN_VALUE;
-        int beta = Integer.MAX_VALUE;
-
-        for (Move m : availableMoves) {
+        int best = isMax ? Integer.MIN_VALUE : Integer.MAX_VALUE;
+        for (Move m : moves) {
             b.play(m);
             int score;
             try {
-                score = alphaBeta(b, false, player, depth - 1, alpha, beta);
+                score = alphaBeta(b, !isMax, player, depth - 1, alpha, beta);
             } finally {
                 b.undo(m);
             }
-            if (bestMove == null || score > bestScore) {
-                bestMove = m;
-                bestScore = score;
+            if (isMax) {
+                best = Math.max(best, score);
+                alpha = Math.max(alpha, best);
+            } else {
+                best = Math.min(best, score);
+                beta = Math.min(beta, best);
             }
-            alpha = Math.max(alpha, bestScore);
+            if (beta <= alpha)
+                break; // élagage : l'autre joueur a déjà mieux ailleurs et ne laissera pas la partie arriver ici
         }
-        return bestMove;
+        return best;
     }
-
-
-    /**
-     *  Alpha-Beta récursif.
-     *
-     * @param b Plateau actuel
-     * @param isMax True si c'est le tour de MAX
-     * @param player Joueur MAX (ne change jamais)
-     * @param depth Profondeur restante
-     * @param alpha Meilleur score garanti pour MAX
-     * @param beta Meilleur score garanti pour MIN
-     * @return Score de la position
-     */
-    private static int alphaBeta(Board b, boolean isMax, int player, int depth, int alpha, int beta) {
-        
-        int currentPlayer = isMax ? player : 1 - player;
-
-        List<Move> availableMoves = MoveGenerator.moves(b, isMax ? player : 1 - player);
-        if (availableMoves.isEmpty())
-            return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
-        if (depth == 0)
-            return Evaluator.evaluate(b, player);
-
-        if (isMax) {
-            int bestScore = Integer.MIN_VALUE;
-
-            for (Move m : availableMoves) {
-                b.play(m);
-                int score;
-
-                try {
-                    score = alphaBeta(b, false, player, depth - 1, alpha, beta);
-                } finally {
-                    b.undo(m);
-                }
-
-                bestScore = Math.max(bestScore, score);
-                alpha = Math.max(alpha, bestScore);
-                if (beta <= alpha) {
-                    break; // élagage
-                }
-            }
-
-            return bestScore;
-        } else {
-            int bestScore = Integer.MAX_VALUE;
-
-            for (Move m : availableMoves) {
-                b.play(m);
-                int score;
-
-                try {
-                    score = alphaBeta(b, true, player, depth - 1, alpha, beta);
-                } finally {
-                    b.undo(m);
-                }
-
-                bestScore = Math.min(bestScore, score);
-                beta = Math.min(beta, bestScore);
-                if (beta <= alpha) {
-                    break; // élagage
-                }
-            }
-
-            return bestScore;
-        }
-    }
-
 }

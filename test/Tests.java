@@ -60,8 +60,11 @@ class Tests {
         group("Coups complets (CP1-06)", Tests::moves);
         group("Parties aléatoires (CP1-07)", Tests::randomGames);
         group("Évaluation (CP1-08)", Tests::evaluation);
-        group("MinMax (CP1-09)", Tests::minimax);
-        group("AlphaBeta (CP1-10)", Tests::alphaBeta);
+        group("Minimax (CP1-09)", () -> search(AlphaBeta::bestMoveMinimax));
+        group("Alpha-bêta (CP1-10)", () -> {
+            search(AlphaBeta::bestMove);
+            sameAsMinimax();
+        });
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -481,32 +484,47 @@ class Tests {
                 "rouge " + evalRed + ", noir " + evalBlack);
     }
 
-    /** Minimax à profondeur fixe (CP1-09) : coup valide, plateau intact, coup gagnant trouvé, cas limites. */
-    static void minimax() {
+    /** Recherche du meilleur coup : {@link AlphaBeta#bestMoveMinimax} ou {@link AlphaBeta#bestMove}. */
+    interface Search {
+        Move best(Board b, int player, int depth);
+    }
+
+    /**
+     * Recherche à profondeur fixe (CP1-09, CP1-10) : coup valide, plateau intact, coup gagnant trouvé, piège évité,
+     * cas limites.
+     *
+     * @param s la recherche testée
+     */
+    static void search(Search s) {
         final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
 
         Board b = board("G1", "F12");
         int[] initial = b.cells.clone();
-        Move best = AlphaBeta.bestMove(b, RED, 1);
+        Move best = s.best(b, RED, 1);
         check(MoveGenerator.moves(b, RED).contains(best), "profondeur 1 : coup valide au départ",
                 best == null ? "null" : best.notation(b));
         check(Arrays.equals(b.cells, initial) && b.destroyed == 0 && b.pawn[RED] == sq("G1")
                 && b.pawn[BLACK] == sq("F12"), "profondeur 1 : plateau intact après la recherche");
 
-        b = board("A1", "L12", "A2", "B1", "C3"); // rouge n'a qu'un déplacement, vers B2 : recherche courte
-        initial = b.cells.clone();
-        best = AlphaBeta.bestMove(b, RED, 2);
-        check(MoveGenerator.moves(b, RED).contains(best), "profondeur 2 : coup valide",
-                best == null ? "null" : best.notation(b));
-        check(Arrays.equals(b.cells, initial) && b.destroyed == 3 && b.pawn[RED] == sq("A1")
-                && b.pawn[BLACK] == sq("L12"), "profondeur 2 : plateau intact après la recherche");
+        // Le pion qui joue, en A1, n'a qu'un déplacement, vers B2 : recherche courte
+        for (int player : new int[] {RED, BLACK}) {
+            b = player == RED ? board("A1", "L12", "A2", "B1", "C3") : board("L12", "A1", "A2", "B1", "C3");
+            pendingTurn = player;
+            initial = b.cells.clone();
+            best = s.best(b, player, 2);
+            String who = player == RED ? "rouge" : "noir";
+            check(MoveGenerator.moves(b, player).contains(best), who + ", profondeur 2 : coup valide",
+                    best == null ? "null" : best.notation(b));
+            check(Arrays.equals(b.cells, initial) && b.destroyed == 3 && b.pawn[player] == sq("A1")
+                    && b.pawn[1 - player] == sq("L12"), who + ", profondeur 2 : plateau intact après la recherche");
+        }
 
         // Le pion adverse en A12 ne peut sortir que par B11 : y poser son pion (depuis D9) l'isole
         for (int player : new int[] {RED, BLACK})
             for (int depth = 1; depth <= 2; depth++) {
                 b = player == RED ? board("D9", "A12", "A11", "B12") : board("A12", "D9", "A11", "B12");
                 pendingTurn = player;
-                best = AlphaBeta.bestMove(b, player, depth);
+                best = s.best(b, player, depth);
                 check(best != null && best.to() == sq("B11"), (player == RED ? "rouge" : "noir") + ", profondeur "
                         + depth + " : coup gagnant trouvé", best == null ? "null" : best.notation(b));
             }
@@ -519,45 +537,48 @@ class Tests {
                 trap.add(name(sq));
         for (int depth = 2; depth <= 3; depth++) {
             b = board("D2", "A1", trap.toArray(new String[0]));
-            best = AlphaBeta.bestMove(b, RED, depth);
+            best = s.best(b, RED, depth);
             check(best != null && best.notation(b).equals("D2-C1-A3"), "profondeur " + depth
                     + " : évite le coup après lequel l'adversaire l'isole", best == null ? "null" : best.notation(b));
         }
 
-        check(AlphaBeta.bestMove(board("A1", "L12", "A2", "B1", "B2"), RED, 2) == null, "rouge isolé : aucun coup");
-        check(AlphaBeta.bestMove(board("L12", "A1", "A2", "B1", "B2"), BLACK, 2) == null, "noir isolé : aucun coup");
-        checkRejected(() -> AlphaBeta.bestMove(board("G1", "F12"), RED, 0), "profondeur 0 refusée");
+        check(s.best(board("A1", "L12", "A2", "B1", "B2"), RED, 2) == null, "rouge isolé : aucun coup");
+        check(s.best(board("L12", "A1", "A2", "B1", "B2"), BLACK, 2) == null, "noir isolé : aucun coup");
+        checkRejected(() -> s.best(board("G1", "F12"), RED, 0), "profondeur 0 refusée");
     }
 
     /**
-     * Tests Alpha-Beta (CP1-10)
+     * Alpha-bêta choisit le même coup que Minimax à profondeur égale (CP1-10), sur des positions prises dans des
+     * parties aléatoires. La profondeur 3 est réservée aux positions avec peu de coups, où Minimax reste rapide.
      */
-    static void alphaBeta() {
-
-        final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
-
-        //Test 1
-        Board b = board("G1", "F12");
-
-        Move best = AlphaBeta.bestMoveAlphaBeta(b, RED, 1);
-        check(MoveGenerator.moves(b, RED).contains(best), "profondeur 1 : coup valide au départ");
-
-        //Test 2
-        Move miniMaxMove = AlphaBeta.bestMove(b, RED, 1);
-        Move alphaBetaMove = AlphaBeta.bestMove(b, RED, 1);
-        check(miniMaxMove.equals(alphaBetaMove), "Alpha-Beta vs Minimax : même coup choisi à profondeur 1");
-
-        //Test 3
-        b = board("A1", "L12", "A2", "B1", "C3");
-        Move best3 = AlphaBeta.bestMoveAlphaBeta(b, RED, 2);
-        check(best3 != null && MoveGenerator.moves(b, RED).contains(best3), "profondeur 2 : coup valide",
-                best3 == null ? "null" : best3.notation(b));
-
-        //Test 4
-        b = board("L12", "A1", "A2", "B1", "C3"); 
-        Move best4 = AlphaBeta.bestMoveAlphaBeta(b, BLACK, 2);
-        check(best4 != null && MoveGenerator.moves(b, BLACK).contains(best4), "profondeur 2 : coup valide",
-                best4 == null ? "null" : best4.notation(b));
-
+    static void sameAsMinimax() {
+        Random rnd = new Random(2026);
+        int searches = 0;
+        long abNs = 0, mmNs = 0;
+        String diff = null;
+        for (int game = 0; game < 4; game++) {
+            Board b = board("G1", "F12");
+            for (int player = GameConnection.RED, ply = 0; ; player = 1 - player, ply++) {
+                List<Move> moves = MoveGenerator.moves(b, player);
+                if (moves.isEmpty())
+                    break;
+                for (int depth = 1; ply % 4 == 0 && depth <= (moves.size() <= 40 ? 3 : 2); depth++) {
+                    long start = System.nanoTime();
+                    Move ab = AlphaBeta.bestMove(b, player, depth);
+                    long mid = System.nanoTime();
+                    Move mm = AlphaBeta.bestMoveMinimax(b, player, depth);
+                    abNs += mid - start;
+                    mmNs += System.nanoTime() - mid;
+                    searches++;
+                    if (!ab.equals(mm) && diff == null)
+                        diff = "partie " + game + ", demi-coup " + ply + ", profondeur " + depth + " : alpha-bêta "
+                                + ab.notation(b) + ", Minimax " + mm.notation(b);
+                }
+                b.play(moves.get(rnd.nextInt(moves.size())));
+            }
+        }
+        pendingBoard = null; // positions de parties aléatoires : rien à montrer dans le serveur
+        check(diff == null, "même coup que Minimax", diff != null ? diff : searches + " recherches, alpha-bêta "
+                + abNs / 1_000_000 + " ms, Minimax " + mmNs / 1_000_000 + " ms");
     }
 }
