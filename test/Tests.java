@@ -65,6 +65,7 @@ class Tests {
             search(AlphaBeta::bestMove);
             sameAsMinimax();
         });
+        group("Affichage du plateau (CP1-12)", Tests::boardDisplay);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -580,5 +581,14 @@ class Tests {
         pendingBoard = null; // positions de parties aléatoires : rien à montrer dans le serveur
         check(diff == null, "même coup que Minimax", diff != null ? diff : searches + " recherches, alpha-bêta "
                 + abNs / 1_000_000 + " ms, Minimax " + mmNs / 1_000_000 + " ms");
+    }
+
+    /** Affichage du plateau (CP1-12) : lettres des colonnes, rangée 12 en premier, symbole de chaque case. */
+    static void boardDisplay() {
+        List<String> lines = board("G1", "F12", "A12", "L1").toString().lines().toList();
+        check(lines.size() == 13 && lines.get(0).equals("   A B C D E F G H I J K L")
+                        && lines.get(1).equals("12 # . . . . N . . . . . .")
+                        && lines.get(12).equals(" 1 . . . . . . R . . . . #"),
+                "en-tête, rangée 12 et rangée 1", "\n" + String.join("\n", lines));
     }
 }

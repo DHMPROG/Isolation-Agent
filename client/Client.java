@@ -4,10 +4,15 @@ import java.io.*;
  * Point d'entrée du programme ({@code java -jar Client-eq307.jar [hote] [port]}) : se connecte au serveur de jeu
  * avec {@link GameConnection} et traite ses messages (voir la section Protocole de communication du README).
  *
- * <p>Version actuelle : client de base fourni par le cours, où les coups sont saisis à la console. Le plateau reçu
- * en début de partie est déjà lu dans un {@link Board} ; l'IA sera branchée ici avec la tâche CP1-11.
+ * <p>Le plateau reçu en début de partie est lu dans un {@link Board}, qui suit ensuite la partie : chaque coup adverse
+ * reçu et chaque coup joué y sont appliqués. Nos coups sont choisis par {@link AlphaBeta#bestMove}.
  */
 class Client {
+
+    // shortcut: profondeur fixe, sans regarder le temps permis (142 ms au plus contre le niveau 1, mais plusieurs
+    //  secondes en profondeur 4) ; à remplacer par l'approfondissement itératif borné par ce temps (CP2-01, CP2-02)
+    /** Profondeur de recherche, en demi-coups. */
+    static final int DEPTH = 3;
 
     /**
      * Se connecte au serveur et traite ses messages jusqu'à la fermeture de la connexion.
@@ -17,16 +22,12 @@ class Client {
     public static void main(String[] args) {
         String host = args.length >= 1 ? args[0] : "localhost";
         int port = args.length >= 2 ? Integer.parseInt(args[1]) : 8888;
-        // Plateau de la partie en cours, utilisé par l'IA à partir de CP1-11
-        Board board = null;
+        Board board = null; // plateau de la partie en cours
 
-        
-        try (GameConnection connection = new GameConnection(host, port);
-             BufferedReader console =new BufferedReader(new InputStreamReader(System.in))
-            ) {
+        try (GameConnection connection = new GameConnection(host, port)) {
 
             GameConnection.GameInfo game = null;
-           
+
             System.out.println("Connecté à " + host + ":" + port);
 
             while (true) {
@@ -51,41 +52,28 @@ class Client {
                     case GameConnection.PLAY_RED:
                         // Le serveur n'envoie pas de message 3 avant le premier coup : le rouge joue dès maintenant
                         board = new Board(game.getCols(), game.getRows(), message.getData());
-
-                        System.out.println(
-                                "Nouvelle partie! Vous jouez rouge.");
-
-                        System.out.println(
-                                "Entrez votre premier coup : ");
-
-                        connection.sendMove(console.readLine());                       
+                        System.out.println("Nouvelle partie! Vous jouez rouge.");
+                        playBest(connection, board, game.getSide());
                         break;
 
                     case GameConnection.PLAY_BLACK:
                         board = new Board(game.getCols(), game.getRows(), message.getData());
-
                         System.out.println("Nouvelle partie! Vous jouez noir.");
-
                         System.out.println("Attendez le coup des rouges.");
-
                         break;
 
                     case GameConnection.PLAY:
-                        // TODO CP1-11 : appliquer le coup reçu (Move.parse puis board.play), puis répondre avec
-                        //  AlphaBeta.bestMove au lieu de lire la console, sans oublier d'appliquer notre propre coup
-                        System.out.println("Dernier coup : "+ message.getData());
-
-                        System.out.println("Entrez votre coup : ");
-
-                        connection.sendMove(console.readLine());
-
+                        // TODO CP2-03 : vérifier que le coup adverse est valide avant de l'appliquer
+                        System.out.println("Dernier coup : " + message.getData());
+                        Move last = Move.parse(message.getData(), board);
+                        if (last != null) // null : coup factice A8-A8 d'une ancienne version du serveur
+                            board.play(last);
+                        playBest(connection, board, game.getSide());
                         break;
 
                     case GameConnection.INVALID_MOVE:
-                        System.out.println("Coup invalide, entrez un nouveau coup : ");
-
-                        connection.sendMove(console.readLine());
-
+                        // TODO CP2-04 : annuler notre coup sur le plateau et en proposer un autre
+                        System.out.println("Coup refusé par le serveur.");
                         break;
 
                     case GameConnection.GAME_OVER:
@@ -109,5 +97,27 @@ class Client {
             // TODO CP2-05 : un message invalide ne doit pas arrêter le client pour toutes les parties suivantes
             System.out.println("Erreur réseau : " + e.getMessage());
         }
+    }
+
+    /**
+     * Choisit notre coup avec l'IA, l'envoie au serveur, l'applique au plateau, puis affiche le plateau obtenu.
+     *
+     * @param connection connexion au serveur
+     * @param board      plateau de la partie en cours, à jour avec le dernier coup adverse
+     * @param side       notre couleur ({@code GameConnection.RED} ou {@code GameConnection.BLACK})
+     * @throws IOException si le coup ne peut pas être envoyé
+     */
+    static void playBest(GameConnection connection, Board board, int side) throws IOException {
+        long start = System.nanoTime();
+        Move move = AlphaBeta.bestMove(board, side, DEPTH);
+        if (move == null) {
+            System.out.println("Aucun coup possible : le serveur va annoncer la fin de la partie.");
+            return;
+        }
+        connection.sendMove(move.notation(board));
+        System.out.println("Notre coup : " + move.notation(board) + " (" + (System.nanoTime() - start) / 1_000_000
+                + " ms)");
+        board.play(move);
+        System.out.println(board);
     }
 }

@@ -99,4 +99,29 @@ final class Board {
         cells[to] = piece;
         pawn[piece == RED_PAWN ? GameConnection.RED : GameConnection.BLACK] = to;
     }
+
+    /**
+     * Plateau en texte, pour le débogage à la console : les lettres des colonnes, puis une ligne par rangée en
+     * commençant par celle du haut, comme dans la fenêtre du serveur. R : pion rouge, N : pion noir, # : case
+     * détruite, . : case libre.
+     *
+     * @return par exemple {@code "12 . . . . . N . . . . . ."} pour la rangée 12 avec le pion noir en F12
+     */
+    @Override
+    public String toString() {
+        StringBuilder out = new StringBuilder("  ");
+        for (int x = 0; x < cols; x++)
+            out.append(' ').append((char) ('A' + x));
+        for (int i = 0; i < cells.length; i++) {
+            if (i % cols == 0)
+                out.append(String.format("%n%2d", rows - i / cols));
+            out.append(' ').append(switch (cells[i]) {
+                case RED_PAWN -> 'R';
+                case BLACK_PAWN -> 'N';
+                case DESTROYED -> '#';
+                default -> '.';
+            });
+        }
+        return out.toString();
+    }
 }

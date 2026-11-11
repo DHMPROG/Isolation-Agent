@@ -18,7 +18,7 @@ import java.util.Random;
  * Le serveur peut enchaîner plusieurs parties (mode batch).
  *
  * <p>Chaque joueur est un petit client complet : il lit le plateau reçu, applique le coup adverse et le sien, et
- * enchaîne les parties sans redémarrer. C'est le même déroulement que devra suivre {@code Client} (CP1-11).
+ * enchaîne les parties sans redémarrer. C'est le même déroulement que {@code Client}, avec le hasard à la place de l'IA.
  */
 class Demo {
 
