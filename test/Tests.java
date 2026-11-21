@@ -68,6 +68,7 @@ class Tests {
         group("Affichage du plateau (CP1-12)", Tests::boardDisplay);
         group("Temps et approfondissement itératif (CP2-01, CP2-02)", Tests::timedSearch);
         group("Table de transposition (T-04)", Tests::transpositions);
+        group("Partition du plateau (T-03)", Tests::partition);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -646,6 +647,35 @@ class Tests {
         check(AlphaBeta.depthReached >= first, "même position, table déjà remplie : au moins aussi profond",
                 "profondeur " + first + " (" + firstNodes + " noeuds), puis " + AlphaBeta.depthReached + " ("
                         + AlphaBeta.nodes + " noeuds)");
+    }
+
+    /**
+     * Partition du plateau (T-03) : espace de chaque pion quand un mur de cases détruites les sépare, et évaluation
+     * qui favorise celui qui a le plus d'espace.
+     */
+    static void partition() {
+        final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
+        Board b = board("G1", "F12");
+        check(Evaluator.space(b, RED) == -1 && Evaluator.space(b, BLACK) == -1, "position de départ : pas de partition");
+
+        // Rangée 6 entièrement détruite : rouge en bas (rangées 1 à 5), noir en haut (rangées 7 à 12)
+        String[] wall = "A6 B6 C6 D6 E6 F6 G6 H6 I6 J6 K6 L6".split(" ");
+        b = board("G1", "F12", wall);
+        int red = Evaluator.space(b, RED), black = Evaluator.space(b, BLACK);
+        check(red == 59 && black == 71, "mur sur la rangée 6 : 59 cases pour le rouge, 71 pour le noir",
+                "rouge " + red + ", noir " + black);
+        int evalRed = Evaluator.evaluate(b, RED);
+        check(evalRed < -Evaluator.SPACE * 11 && evalRed == -Evaluator.evaluate(b, BLACK),
+                "mur sur la rangée 6 : l'espace l'emporte sur la mobilité", "rouge " + evalRed);
+
+        // Un trou dans le mur suffit à réunir les deux zones
+        b = board("G1", "F12", Arrays.copyOf(wall, 11));
+        check(Evaluator.space(b, RED) == -1, "mur percé en L6 : pas de partition");
+
+        // Rouge enfermé dans le coin A1 avec 3 cases libres, mais encore mobile
+        b = board("A1", "F12", "A3", "B3", "C3", "C2", "C1");
+        red = Evaluator.space(b, RED);
+        check(red == 3, "rouge enfermé dans un coin : 3 cases", String.valueOf(red));
     }
 
     /**
