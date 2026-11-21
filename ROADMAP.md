@@ -61,6 +61,7 @@ final class Board {
     final int[] cells;              // case (x, y) à l'indice y * cols + x, y = 0 : rangée du haut (rangée = rows - y)
     final int[] pawn = new int[2];  // case du pion de chaque joueur
     int destroyed;                  // nombre de cases détruites
+    long hash;                      // clé de Zobrist de la position, tenue à jour par play et undo (T-04)
     Board(int cols, int rows, String data); // data : valeurs reçues avec les messages 1 et 2
     void play(Move m);              // applique un coup
     void undo(Move m);              // annule le dernier coup appliqué
@@ -86,7 +87,9 @@ final class Evaluator {
 
 final class AlphaBeta {
     static long nodes;                               // positions explorées par la dernière recherche
-    static Move bestMove(Board b, int player, int depth); // alpha-bêta ; la gestion du temps viendra avec CP2-01
+    static int depthReached;                         // profondeur de la dernière itération complète de bestMoveUntil
+    static Move bestMoveUntil(Board b, int player, long deadline); // approfondissement itératif jusqu'à l'échéance (System.nanoTime)
+    static Move bestMove(Board b, int player, int depth); // alpha-bêta à profondeur fixe, table vide au départ
     static Move bestMoveMinimax(Board b, int player, int depth); // Minimax sans élagage, référence des tests
 }
 ```

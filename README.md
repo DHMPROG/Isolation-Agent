@@ -116,10 +116,10 @@ L'énoncé indique que le rouge reçoit le coup factice `3 A8-A8` avant son prem
 
 ## Structure du dépôt
 
-- `client/Client.java` : point d'entrée (`main`). Suit la partie sur un `Board`, joue les coups choisis par `AlphaBeta` et affiche après chacun de ses coups le temps de recherche, le nombre de positions explorées (`AlphaBeta.nodes`) et le plateau (`Board.toString`).
+- `client/Client.java` : point d'entrée (`main`). Suit la partie sur un `Board`, joue les coups choisis par `AlphaBeta` dans le temps permis par le serveur et affiche après chacun de ses coups le temps écoulé depuis la demande du serveur, la profondeur atteinte (`AlphaBeta.depthReached`), le nombre de positions explorées (`AlphaBeta.nodes`) et le plateau (`Board.toString`).
 - `client/GameConnection.java` : gestion du protocole réseau, fournie par le cours. Ne devrait pas avoir à être modifiée.
 - `client/Board.java`, `Move.java`, `MoveGenerator.java`, `Evaluator.java`, `AlphaBeta.java` : moteur de jeu et IA.
-- `test/Tests.java` : tests du moteur de jeu ; `test/Demo.java` : démonstration en direct contre le serveur.
+- `test/Tests.java` : tests du moteur de jeu ; `test/Demo.java` : démonstration en direct contre le serveur ; `test/Arena.java` : arbitre local qui fait jouer deux versions du client l'une contre l'autre.
 - `Build.java` : commandes du projet (tests, génération du `.jar`, lancement du client).
 - `isolation.pdf` : énoncé du laboratoire.
 - `ROADMAP.md` : tâches par point de contrôle, responsables et journal des contributions.
@@ -156,6 +156,7 @@ Depuis la racine du dépôt, avec un JDK 17 ou plus récent (aucun autre outil �
 | `java Build.java run [hote] [port]` | Génère `Client-eq307.jar` puis lance le client |
 | `java Build.java demo [pause en ms]` | Fait jouer deux joueurs au hasard contre le serveur, pour suivre les coups en direct |
 | `java Build.java demo [pause en ms] --solo` | Un seul joueur au hasard, contre un humain ou l'ordinateur du serveur |
+| `java Build.java arena A.jar B.jar [parties] [ms par coup]` | Fait jouer deux versions du client l'une contre l'autre, sans le serveur (voir [Comparer deux versions de l'IA](#comparer-deux-versions-de-lia)) |
 
 `Build.java` joue le rôle des scripts d'un `package.json`. Il appelle `javac` et `jar` directement depuis le JDK, donc la commande `jar` n'a pas besoin d'être dans le `PATH` (elle n'y est souvent pas sous Windows). Chaque commande se termine avec le code 1 en cas d'échec.
 
@@ -167,7 +168,7 @@ Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un
 
 ## Tests
 
-Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12). Le groupe CP1-10 vérifie aussi qu'alpha-bêta choisit le même coup que Minimax à profondeur égale en explorant moins de positions, sur des positions de parties aléatoires.
+Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12, CP2-01 et CP2-02, T-04). Le groupe CP1-10 vérifie aussi qu'alpha-bêta, avec sa table de transposition, choisit le même coup que Minimax à profondeur égale en explorant moins de positions, sur des positions de parties aléatoires. Le groupe CP2-01 vérifie qu'un coup valide est rendu dans le temps permis, même très court, sans abîmer le plateau.
 
 - `java Build.java test` affiche seulement les vérifications en échec, avec leur groupe, le résultat attendu et le résultat obtenu, puis un bilan (nombre de vérifications et durée). La commande se termine avec le code 1 s'il y a au moins un échec.
 - `java Build.java test --debug` affiche en plus chaque vérification réussie avec ce que le moteur a produit (par exemple la liste des cases d'arrivée), le bilan et la durée de chaque groupe, et des statistiques sur les parties aléatoires, dont le nombre moyen de coups possibles par position (facteur de branchement de la recherche).
@@ -207,6 +208,35 @@ Le serveur fourni par le cours plante parfois (erreur dans `Qt6Core.dll`) quand 
 La pause est limitée à la moitié du temps par coup du serveur, pour ne jamais perdre au temps. `test/Demo.java` suit le même déroulement que `Client` (lecture du plateau, application du coup adverse puis du sien, parties enchaînées sans redémarrer), mais avec des coups au hasard au lieu de `AlphaBeta.bestMove`.
 
 Pour évaluer une modification de l'IA, utiliser le mode batch : régler le nombre de parties avant de démarrer. Le serveur enchaîne les parties et affiche le nombre de victoires de chaque couleur et de parties nulles. Une seule partie ne permet pas de conclure, il faut comparer sur un nombre suffisant de parties, en jouant les deux couleurs.
+
+## Comparer deux versions de l'IA
+
+Procédure standard (T-07) pour décider si une modification de l'IA est conservée. Elle utilise `test/Arena.java`, un arbitre local qui parle le même protocole que le serveur : il lance les deux `.jar` avec `java -jar`, comme lors de la correction, et leur fait jouer toutes les parties sur la même connexion.
+
+1. Générer le `.jar` de la version de référence (par exemple `main`) et le copier sous un autre nom à la racine, par exemple `ref.jar` (les `.jar` sont ignorés par Git). Faire de même pour la nouvelle version, par exemple `nouveau.jar`.
+2. `java Build.java arena nouveau.jar ref.jar 100 400` : 100 parties à 400 ms par coup, environ 25 minutes. Les parties 2k et 2k+1 partent de la même ouverture, la nouvelle version jouant les rouges dans l'une et les noirs dans l'autre. La première paire part de la position de l'énoncé, les suivantes y ajoutent deux demi-coups au hasard (graine fixe : la même série d'ouvertures à chaque comparaison).
+3. Lire le bilan : victoires de chaque version (en rouge et en noir), coup le plus long, dépassements de temps, coups refusés et profondeur moyenne atteinte. La console de chaque client est dans `build/arena/`.
+4. Règle de décision sur 100 parties : la nouvelle version est meilleure si elle gagne au moins 60 parties. Entre 41 et 59, la différence n'est pas mesurable : l'écart type d'un score de 50 % sur 100 parties est de 5 parties, et 60 en représente deux.
+5. Avant de garder la version, la confirmer à 5000 ms par coup (le temps du tournoi) sur une vingtaine de parties, puis contre le serveur en mode batch (niveaux 2 et 3, dans les deux couleurs).
+6. Ajouter une ligne au tableau ci-dessous.
+
+| Date | Version A | Version B | Parties | ms par coup | Victoires de A | Profondeur moyenne A / B | Conclusion |
+|---|---|---|---|---|---|---|---|
+| 2026-11-21 | Approfondissement itératif (CP2-02) | La même | 20 | 1000 | 9 | 4,2 / 4,2 | Aucun dépassement de temps, coup le plus long 862 ms |
+| 2026-11-21 | Table de transposition (T-04) | Sans table (CP2-02) | 20 | 500 | 9 | 4,2 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | Table de transposition (T-04) | Sans table (CP2-02) | 100 | 400 | 59 | 4,0 / 3,7 | Conservée : 68 victoires sur 120 avec la ligne précédente |
+| 2026-11-21 | Partition (T-03) | Sans partition (T-04) | 40 | 300 | 17 | 3,6 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | Partition (T-03) | Sans partition (T-04) | 100 | 400 | 43 | 3,7 / 4,0 | Moins bonne |
+| 2026-11-21 | Partition vérifiée après 30 cases détruites | Sans partition (T-04) | 100 | 400 | 43 | 3,9 / 4,1 | Moins bonne : partition retirée (103 victoires sur 240 en tout) |
+| 2026-11-21 | Mobilité moins 2 fois celle de l'adversaire | Partition (T-03) | 40 | 300 | 19 | 3,5 / 3,6 | Pas de différence mesurable |
+| 2026-11-21 | Mobilité moins 2 fois celle de l'adversaire | Partition (T-03) | 100 | 400 | 48 | 3,7 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | 2 fois la mobilité moins celle de l'adversaire | Partition (T-03) | 40 | 300 | 19 | 3,6 / 3,6 | Pas de différence mesurable |
+| 2026-11-21 | Mobilité + 2 fois les cases voisines libres | Partition (T-03) | 100 | 400 | 30 | 3,7 / 3,7 | Nettement moins bonne |
+| 2026-11-21 | Mobilité + centralité | Partition (T-03) | 100 | 400 | 46 | 3,8 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | Mobilité + cases libres du carré 5 x 5 autour du pion | Partition (T-03) | 100 | 400 | 46 | 3,7 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | Mobilité pondérée par la distance (1, 2, 3) | Sans partition (T-04) | 100 | 400 | 44 | 3,9 / 4,1 | Pas de différence mesurable |
+
+Bilan des heuristiques (T-02) : aucune variante ne bat la différence de mobilité de CP1-08, qui reste l'évaluation retenue. La table de transposition (T-04) est le seul gain mesuré. Les ouvertures étant tirées au hasard, une série de 40 parties ne permet pas de conclure : seules les séries de 100 parties servent à décider.
 
 ## Démonstration du point de contrôle 1
 
