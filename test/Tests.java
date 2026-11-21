@@ -67,6 +67,7 @@ class Tests {
         });
         group("Affichage du plateau (CP1-12)", Tests::boardDisplay);
         group("Temps et approfondissement itératif (CP2-01, CP2-02)", Tests::timedSearch);
+        group("Table de transposition (T-04)", Tests::transpositions);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -597,6 +598,54 @@ class Tests {
         check(m != null && m.notation(b).equals("D2-C1-A3") && took < 1000, "fin de partie : piège évité, recherche "
                 + "arrêtée quand toutes les cases libres sont jouées", (m == null ? "null" : m.notation(b)) + " en "
                 + took + " ms, profondeur " + AlphaBeta.depthReached);
+    }
+
+    /**
+     * Table de transposition (T-04) : la clé de Zobrist mise à jour par play et undo est celle qu'on obtient en
+     * relisant le plateau, et la table remplie par une recherche fait aller la suivante plus loin. Que la table ne
+     * change pas le coup choisi à profondeur égale est vérifié par le groupe CP1-10 : alpha-bêta, avec la table,
+     * choisit le même coup que Minimax, qui n'en a pas.
+     */
+    static void transpositions() {
+        Random rnd = new Random(2026);
+        boolean same = true, restored = true;
+        Set<Long> hashes = new HashSet<>();
+        Set<String> distinct = new HashSet<>(); // deux parties peuvent passer par la même position
+        int positions = 0;
+        for (int game = 0; game < 20; game++) {
+            Board b = board("G1", "F12");
+            long initial = b.hash;
+            Deque<Move> played = new ArrayDeque<>();
+            for (int player = GameConnection.RED; ; player = 1 - player) {
+                List<Move> moves = MoveGenerator.moves(b, player);
+                if (moves.isEmpty())
+                    break;
+                Move m = moves.get(rnd.nextInt(moves.size()));
+                b.play(m);
+                played.push(m);
+                same &= b.hash == new Board(12, 12, Arrays.toString(b.cells).replaceAll("[\\[\\],]", "")).hash;
+                hashes.add(b.hash);
+                distinct.add(Arrays.toString(b.cells));
+                positions++;
+            }
+            while (!played.isEmpty())
+                b.undo(played.pop());
+            restored &= b.hash == initial;
+        }
+        pendingBoard = null;
+        check(same, "clé mise à jour par play identique à celle du plateau relu", positions + " positions");
+        check(restored, "undo rend la clé initiale", "20 parties");
+        check(hashes.size() == distinct.size(), "positions différentes, clés différentes",
+                distinct.size() + " positions distinctes, " + hashes.size() + " clés distinctes");
+
+        Board b = board("G1", "F12", "F6", "G7");
+        AlphaBeta.bestMoveUntil(b, GameConnection.RED, System.nanoTime() + 300_000_000L);
+        int first = AlphaBeta.depthReached;
+        long firstNodes = AlphaBeta.nodes;
+        AlphaBeta.bestMoveUntil(b, GameConnection.RED, System.nanoTime() + 300_000_000L);
+        check(AlphaBeta.depthReached >= first, "même position, table déjà remplie : au moins aussi profond",
+                "profondeur " + first + " (" + firstNodes + " noeuds), puis " + AlphaBeta.depthReached + " ("
+                        + AlphaBeta.nodes + " noeuds)");
     }
 
     /**

@@ -133,6 +133,7 @@ final class AlphaBeta {
             throw new IllegalArgumentException("La profondeur doit être au moins 1 : " + depth);
         nodes = 0;
         deadline = noDeadline();
+        clearTable();
         return root(b, player, depth, MoveGenerator.moves(b, player), prune);
     }
 
@@ -223,11 +224,33 @@ final class AlphaBeta {
         // Mêmes feuilles et mêmes fins de partie que minMax, pour choisir les mêmes coups
         if (depth == 0 && MoveGenerator.destinations(b, toMove).length > 0)
             return Evaluator.evaluate(b, player);
+
+        // Table de transposition (T-04) : la clé distingue aussi le joueur au trait et le joueur MAX, car les
+        // valeurs sont du point de vue de MAX
+        long key = b.hash ^ (isMax ? MAX_TO_MOVE : 0) ^ (player == GameConnection.RED ? 0 : BLACK_IS_MAX);
+        int slot = (int) key & (TABLE_SIZE - 1), hashMove = -1;
+        if (tableKey[slot] == key) {
+            hashMove = tableMove[slot];
+            if (tableDepth[slot] >= depth) {
+                int v = fromTable(tableValue[slot], depth), flag = tableFlag[slot];
+                if (flag == EXACT || flag == LOWER && v >= beta || flag == UPPER && v <= alpha)
+                    return v;
+            }
+        }
+
         List<Move> moves = MoveGenerator.moves(b, toMove);
         if (moves.isEmpty())
             return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
+        if (hashMove >= 0) // le meilleur coup trouvé la dernière fois d'abord : il provoque souvent la coupure
+            for (int i = 1; i < moves.size(); i++)
+                if (packed(moves.get(i), b) == hashMove) {
+                    moves.set(i, moves.set(0, moves.get(i)));
+                    break;
+                }
 
+        int alpha0 = alpha, beta0 = beta;
         int best = isMax ? Integer.MIN_VALUE : Integer.MAX_VALUE;
+        Move bestMove = null;
         for (Move m : moves) {
             b.play(m);
             int score;
@@ -236,16 +259,78 @@ final class AlphaBeta {
             } finally {
                 b.undo(m);
             }
-            if (isMax) {
-                best = Math.max(best, score);
-                alpha = Math.max(alpha, best);
-            } else {
-                best = Math.min(best, score);
-                beta = Math.min(beta, best);
+            if (isMax ? score > best : score < best) {
+                best = score;
+                bestMove = m;
             }
+            if (isMax)
+                alpha = Math.max(alpha, best);
+            else
+                beta = Math.min(beta, best);
             if (beta <= alpha)
                 break; // élagage : l'autre joueur a déjà mieux ailleurs et ne laissera pas la partie arriver ici
         }
+
+        tableKey[slot] = key; // remplace toujours l'entrée précédente : simple, et la plus récente sert le plus
+        tableDepth[slot] = (byte) Math.min(depth, Byte.MAX_VALUE);
+        tableValue[slot] = toTable(best, depth);
+        tableFlag[slot] = best <= alpha0 ? UPPER : best >= beta0 ? LOWER : EXACT;
+        tableMove[slot] = packed(bestMove, b);
         return best;
+    }
+
+    /** Nombre d'entrées de la table de transposition (une puissance de 2) : environ 18 Mo. */
+    private static final int TABLE_SIZE = 1 << 20;
+
+    /** Clé de la position, profondeur restante, valeur, sorte de valeur et meilleur coup de chaque entrée. */
+    private static final long[] tableKey = new long[TABLE_SIZE];
+    private static final byte[] tableDepth = new byte[TABLE_SIZE];
+    private static final int[] tableValue = new int[TABLE_SIZE];
+    private static final byte[] tableFlag = new byte[TABLE_SIZE];
+    private static final int[] tableMove = new int[TABLE_SIZE];
+
+    /** Sortes de valeur : exacte, borne inférieure (coupure beta), borne supérieure (aucun coup n'atteint alpha). */
+    private static final byte EXACT = 0, LOWER = 1, UPPER = 2;
+
+    /** Nombres au hasard combinés à {@link Board#hash} : MAX au trait, et noir comme joueur MAX. */
+    private static final long MAX_TO_MOVE = 0x9E3779B97F4A7C15L, BLACK_IS_MAX = 0xC2B2AE3D27D4EB4FL;
+
+    /** Vide la table : les recherches à profondeur fixe partent ainsi de zéro et restent reproductibles. */
+    private static void clearTable() {
+        java.util.Arrays.fill(tableKey, 0);
+    }
+
+    /**
+     * Coup rangé dans un seul entier (la case de départ est toujours celle du pion au trait).
+     *
+     * @param m coup
+     * @param b plateau, pour son nombre de cases
+     * @return {@code to * nombre de cases + destroy}
+     */
+    private static int packed(Move m, Board b) {
+        return m.to() * b.cells.length + m.destroy();
+    }
+
+    /**
+     * Valeur à ranger dans la table. Une valeur de fin de partie ({@code WIN + profondeur restante}) dépend de la
+     * profondeur restante au noeud ; on range plutôt la distance à la fin de partie, qui ne dépend que de la position.
+     *
+     * @param v     valeur de la position
+     * @param depth profondeur restante au noeud
+     * @return la valeur à ranger
+     */
+    private static int toTable(int v, int depth) {
+        return v > Evaluator.WIN / 2 ? v - depth : v < -Evaluator.WIN / 2 ? v + depth : v;
+    }
+
+    /**
+     * Inverse de {@link #toTable}, pour un noeud où il reste depth demi-coups.
+     *
+     * @param v     valeur rangée
+     * @param depth profondeur restante au noeud
+     * @return la valeur de la position
+     */
+    private static int fromTable(int v, int depth) {
+        return v > Evaluator.WIN / 2 ? v + depth : v < -Evaluator.WIN / 2 ? v - depth : v;
     }
 }

@@ -10,6 +10,12 @@
  *
  * <p>Dépendances : {@link GameConnection} pour l'indice de chaque joueur ({@code RED} = 0, {@code BLACK} = 1) et
  * {@link Move} pour les coups.
+ *
+ * <p>Labo Isolation - GR03 - Équipe 307
+ *
+ * @author Amine Dahmane
+ * @author Eliott Demers-Gagné
+ * @author Mattias Gasparello
  */
 final class Board {
 
@@ -31,6 +37,16 @@ final class Board {
 
     /** Nombre de cases détruites, y compris celles du plateau initial. Il détermine la phase de jeu. */
     int destroyed;
+
+    /**
+     * Clé de hachage de Zobrist du contenu des cases (T-04) : le ou exclusif des nombres de {@link #keys} de chaque
+     * case non libre. {@link #play} et {@link #undo} la mettent à jour en quelques opérations, sans parcourir le
+     * plateau. Deux positions différentes ont presque toujours des clés différentes.
+     */
+    long hash;
+
+    /** Un nombre au hasard par case et par contenu : indice {@code 3 * case + valeur / 2} (détruite, noir, rouge). */
+    private final long[] keys;
 
     /**
      * Construit le plateau à partir des valeurs reçues avec le message 1 ou 2.
@@ -62,6 +78,11 @@ final class Board {
         }
         if (pawn[GameConnection.RED] < 0 || pawn[GameConnection.BLACK] < 0)
             throw new IllegalArgumentException("Pion manquant sur le plateau reçu.");
+
+        keys = new java.util.Random(cells.length).longs(3L * cells.length).toArray(); // mêmes clés à chaque partie
+        for (int i = 0; i < cells.length; i++)
+            if (cells[i] != EMPTY)
+                hash ^= keys[3 * i + cells[i] / 2];
     }
 
     /**
@@ -73,6 +94,7 @@ final class Board {
     void play(Move m) {
         movePawn(m.from(), m.to());
         cells[m.destroy()] = DESTROYED;
+        hash ^= keys[3 * m.destroy()];
         destroyed++;
     }
 
@@ -83,6 +105,7 @@ final class Board {
      */
     void undo(Move m) {
         cells[m.destroy()] = EMPTY;
+        hash ^= keys[3 * m.destroy()];
         destroyed--;
         movePawn(m.to(), m.from());
     }
@@ -97,6 +120,7 @@ final class Board {
         int piece = cells[from];
         cells[from] = EMPTY;
         cells[to] = piece;
+        hash ^= keys[3 * from + piece / 2] ^ keys[3 * to + piece / 2];
         pawn[piece == RED_PAWN ? GameConnection.RED : GameConnection.BLACK] = to;
     }
 
