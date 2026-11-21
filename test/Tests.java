@@ -66,6 +66,7 @@ class Tests {
             sameAsMinimax();
         });
         group("Affichage du plateau (CP1-12)", Tests::boardDisplay);
+        group("Temps et approfondissement itératif (CP2-01, CP2-02)", Tests::timedSearch);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -532,12 +533,8 @@ class Tests {
 
         // Tout est détruit sauf 6 cases. Rouge (D2) doit aller en C1 ; s'il détruit B1 ou B2, le noir (A1) bloque
         // ou détruit sa dernière sortie au coup suivant. La profondeur 1 tombe dans le piège, la profondeur 2 l'évite.
-        List<String> trap = new ArrayList<>();
-        for (int sq = 0; sq < 144; sq++)
-            if (!List.of("A1", "A3", "B1", "B2", "C1", "D2").contains(name(sq)))
-                trap.add(name(sq));
         for (int depth = 2; depth <= 3; depth++) {
-            b = board("D2", "A1", trap.toArray(new String[0]));
+            b = trapBoard();
             best = s.best(b, RED, depth);
             check(best != null && best.notation(b).equals("D2-C1-A3"), "profondeur " + depth
                     + " : évite le coup après lequel l'adversaire l'isole", best == null ? "null" : best.notation(b));
@@ -546,6 +543,60 @@ class Tests {
         check(s.best(board("A1", "L12", "A2", "B1", "B2"), RED, 2) == null, "rouge isolé : aucun coup");
         check(s.best(board("L12", "A1", "A2", "B1", "B2"), BLACK, 2) == null, "noir isolé : aucun coup");
         checkRejected(() -> s.best(board("G1", "F12"), RED, 0), "profondeur 0 refusée");
+    }
+
+    /**
+     * Position piège : tout est détruit sauf 6 cases, rouge en D2 et noir en A1. Le seul bon coup est D2-C1-A3.
+     *
+     * @return le plateau, avec le rouge au trait
+     */
+    static Board trapBoard() {
+        List<String> trap = new ArrayList<>();
+        for (int sq = 0; sq < 144; sq++)
+            if (!List.of("A1", "A3", "B1", "B2", "C1", "D2").contains(name(sq)))
+                trap.add(name(sq));
+        return board("D2", "A1", trap.toArray(new String[0]));
+    }
+
+    /**
+     * Approfondissement itératif borné par le temps (CP2-01, CP2-02) : un coup valide est toujours rendu, dans le
+     * temps permis, sans abîmer le plateau ; la recherche s'arrête d'elle-même quand l'issue est certaine.
+     */
+    static void timedSearch() {
+        final int RED = GameConnection.RED;
+        Board b = board("G1", "F12");
+        int[] initial = b.cells.clone();
+        List<Move> legal = MoveGenerator.moves(b, RED);
+
+        Move m = AlphaBeta.bestMoveUntil(b, RED, System.nanoTime() - 1);
+        check(legal.contains(m), "échéance déjà passée : un coup valide quand même",
+                (m == null ? "null" : m.notation(b)) + ", profondeur " + AlphaBeta.depthReached);
+
+        for (int ms : new int[] {50, 300, 1000}) {
+            long start = System.nanoTime();
+            m = AlphaBeta.bestMoveUntil(b, RED, start + ms * 1_000_000L);
+            long took = (System.nanoTime() - start) / 1_000_000;
+            check(legal.contains(m) && took <= ms + 30 && AlphaBeta.depthReached >= 1, ms + " ms permis : coup valide"
+                    + " rendu à temps", took + " ms, profondeur " + AlphaBeta.depthReached + ", " + AlphaBeta.nodes
+                    + " noeuds");
+            check(Arrays.equals(b.cells, initial) && b.destroyed == 0 && b.pawn[RED] == sq("G1"),
+                    ms + " ms permis : plateau intact après l'interruption");
+        }
+
+        b = board("D9", "A12", "A11", "B12");
+        long start = System.nanoTime();
+        m = AlphaBeta.bestMoveUntil(b, RED, start + 3_000_000_000L);
+        long took = (System.nanoTime() - start) / 1_000_000;
+        check(m != null && m.to() == sq("B11") && took < 1000, "victoire en un coup : trouvée sans attendre les 3 s",
+                (m == null ? "null" : m.notation(b)) + " en " + took + " ms, profondeur " + AlphaBeta.depthReached);
+
+        b = trapBoard();
+        start = System.nanoTime();
+        m = AlphaBeta.bestMoveUntil(b, RED, start + 3_000_000_000L);
+        took = (System.nanoTime() - start) / 1_000_000;
+        check(m != null && m.notation(b).equals("D2-C1-A3") && took < 1000, "fin de partie : piège évité, recherche "
+                + "arrêtée quand toutes les cases libres sont jouées", (m == null ? "null" : m.notation(b)) + " en "
+                + took + " ms, profondeur " + AlphaBeta.depthReached);
     }
 
     /**

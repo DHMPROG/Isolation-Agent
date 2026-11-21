@@ -5,14 +5,28 @@ import java.io.*;
  * avec {@link GameConnection} et traite ses messages (voir la section Protocole de communication du README).
  *
  * <p>Le plateau reçu en début de partie est lu dans un {@link Board}, qui suit ensuite la partie : chaque coup adverse
- * reçu et chaque coup joué y sont appliqués. Nos coups sont choisis par {@link AlphaBeta#bestMove}.
+ * reçu et chaque coup joué y sont appliqués. Nos coups sont choisis par {@link AlphaBeta#bestMoveUntil}, dans le temps
+ * permis par le serveur.
+ *
+ * <p>Labo Isolation - GR03 - Équipe 307
+ *
+ * @author Amine Dahmane
+ * @author Eliott Demers-Gagné
+ * @author Mattias Gasparello
  */
 class Client {
 
-    // shortcut: profondeur fixe, sans regarder le temps permis (142 ms au plus contre le niveau 1, mais plusieurs
-    //  secondes en profondeur 4) ; à remplacer par l'approfondissement itératif borné par ce temps (CP2-01, CP2-02)
-    /** Profondeur de recherche, en demi-coups. */
-    static final int DEPTH = 3;
+    /**
+     * Temps de recherche permis pour un coup (CP2-01) : le temps maximal reçu dans le message 0, moins une réserve
+     * pour l'envoi du coup, le ramasse-miettes et l'écart entre notre horloge et celle du serveur. La réserve est de
+     * 10 % du temps permis, et d'au moins 150 ms.
+     *
+     * @param maxMoveTime temps maximal par coup reçu du serveur, en millisecondes
+     * @return le temps de recherche, en nanosecondes, au moins 20 ms
+     */
+    static long searchTime(int maxMoveTime) {
+        return Math.max(20, maxMoveTime - Math.max(150, maxMoveTime / 10)) * 1_000_000L;
+    }
 
     /**
      * Se connecte au serveur et traite ses messages jusqu'à la fermeture de la connexion.
@@ -32,6 +46,7 @@ class Client {
 
             while (true) {
                 GameConnection.Message message = connection.readMessage();
+                long received = System.nanoTime(); // le temps permis pour notre coup court dès la demande du serveur
 
                 if (message == null) {
                     System.out.println("Connexion fermée.");
@@ -53,7 +68,7 @@ class Client {
                         // Le serveur n'envoie pas de message 3 avant le premier coup : le rouge joue dès maintenant
                         board = new Board(game.getCols(), game.getRows(), message.getData());
                         System.out.println("Nouvelle partie! Vous jouez rouge.");
-                        playBest(connection, board, game.getSide());
+                        playBest(connection, board, game, received);
                         break;
 
                     case GameConnection.PLAY_BLACK:
@@ -68,7 +83,7 @@ class Client {
                         Move last = Move.parse(message.getData(), board);
                         if (last != null) // null : coup factice A8-A8 d'une ancienne version du serveur
                             board.play(last);
-                        playBest(connection, board, game.getSide());
+                        playBest(connection, board, game, received);
                         break;
 
                     case GameConnection.INVALID_MOVE:
@@ -104,19 +119,20 @@ class Client {
      *
      * @param connection connexion au serveur
      * @param board      plateau de la partie en cours, à jour avec le dernier coup adverse
-     * @param side       notre couleur ({@code GameConnection.RED} ou {@code GameConnection.BLACK})
+     * @param game       informations de la partie : notre couleur et le temps maximal par coup
+     * @param received   moment où la demande de coup a été reçue, selon {@link System#nanoTime()}
      * @throws IOException si le coup ne peut pas être envoyé
      */
-    static void playBest(GameConnection connection, Board board, int side) throws IOException {
-        long start = System.nanoTime();
-        Move move = AlphaBeta.bestMove(board, side, DEPTH);
+    static void playBest(GameConnection connection, Board board, GameConnection.GameInfo game, long received)
+            throws IOException {
+        Move move = AlphaBeta.bestMoveUntil(board, game.getSide(), received + searchTime(game.getMaxMoveTime()));
         if (move == null) {
             System.out.println("Aucun coup possible : le serveur va annoncer la fin de la partie.");
             return;
         }
         connection.sendMove(move.notation(board));
-        System.out.println("Notre coup : " + move.notation(board) + " (" + (System.nanoTime() - start) / 1_000_000
-                + " ms, " + AlphaBeta.nodes + " noeuds)");
+        System.out.println("Notre coup : " + move.notation(board) + " (" + (System.nanoTime() - received) / 1_000_000
+                + " ms, profondeur " + AlphaBeta.depthReached + ", " + AlphaBeta.nodes + " noeuds)");
         board.play(move);
         System.out.println(board);
     }

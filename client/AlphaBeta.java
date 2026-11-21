@@ -1,10 +1,17 @@
 import java.util.List;
 
 /**
- * Choix du coup à jouer : algorithme Minimax avec élagage alpha-bêta.
+ * Choix du coup à jouer : algorithme Minimax avec élagage alpha-bêta, à profondeur fixe ({@link #bestMove}) ou par
+ * approfondissement itératif borné par le temps permis ({@link #bestMoveUntil}).
  *
  * <p>Dépendances : {@link MoveGenerator} pour les coups possibles, {@link Evaluator} pour évaluer les feuilles de
  * l'arbre. La recherche travaille sur un seul {@link Board}, modifié avec {@link Board#play} et {@link Board#undo}.
+ *
+ * <p>Labo Isolation - GR03 - Équipe 307
+ *
+ * @author Amine Dahmane
+ * @author Eliott Demers-Gagné
+ * @author Mattias Gasparello
  */
 final class AlphaBeta {
 
@@ -13,6 +20,24 @@ final class AlphaBeta {
      * comparer sa valeur après {@link #bestMove} et après {@link #bestMoveMinimax} sur la même position.
      */
     static long nodes;
+
+    /** Profondeur de la dernière itération complète de {@link #bestMoveUntil}, en demi-coups (0 : aucune). */
+    static int depthReached;
+
+    /** Valeur du coup choisi par la dernière recherche complète, du point de vue du joueur qui cherche. */
+    static int value;
+
+    /** Échéance de la recherche en cours, selon {@link System#nanoTime()}. */
+    private static long deadline;
+
+    /** Levée quand l'échéance est dépassée, pour remonter toute la récursion d'un coup (sans pile : plus rapide). */
+    private static final class Timeout extends RuntimeException {
+        Timeout() {
+            super(null, null, false, false);
+        }
+    }
+
+    private static final Timeout TIMEOUT = new Timeout();
 
     /**
      * Cherche le meilleur coup d'un joueur avec l'élagage alpha-bêta. Le coup choisi est le même qu'avec
@@ -25,8 +50,59 @@ final class AlphaBeta {
      * @throws IllegalArgumentException si depth est inférieure à 1
      */
     static Move bestMove(Board b, int player, int depth) {
-        // TODO CP2-01 : respecter le temps alloué par coup (ajouter une échéance en paramètre)
         return search(b, player, depth, true);
+    }
+
+    /**
+     * Approfondissement itératif (CP2-02) : alpha-bêta à la profondeur 1, puis 2, 3, ... jusqu'à l'échéance
+     * (CP2-01). Une itération interrompue par l'échéance est abandonnée : le coup retourné est celui de la dernière
+     * profondeur complète. Chaque itération explore d'abord le meilleur coup de la précédente, ce qui améliore
+     * l'élagage.
+     *
+     * <p>La recherche s'arrête avant l'échéance si le résultat est certain (victoire ou défaite forcée) ou si la
+     * profondeur couvre toute la fin de la partie : chaque demi-coup détruit une case, la partie ne peut donc pas
+     * durer plus de demi-coups qu'il n'y a de cases libres.
+     *
+     * @param b        position actuelle ; elle est identique au retour de la méthode, même après une interruption
+     * @param player   joueur qui doit jouer
+     * @param deadline échéance selon {@link System#nanoTime()} ; la méthode retourne au plus tard environ une
+     *                 milliseconde après
+     * @return le meilleur coup trouvé, toujours un coup valide même si l'échéance est déjà passée, ou {@code null}
+     *         si player n'a aucun coup valide
+     */
+    static Move bestMoveUntil(Board b, int player, long deadline) {
+        nodes = 0;
+        depthReached = 0;
+        List<Move> moves = MoveGenerator.moves(b, player);
+        if (moves.isEmpty())
+            return null;
+        Move best = moves.get(0); // coup de secours si la profondeur 1 elle-même n'a pas le temps de finir
+        AlphaBeta.deadline = deadline;
+        int free = b.cells.length - b.destroyed - 2;
+        try {
+            for (int depth = 1; depth <= Math.max(1, free); depth++) {
+                moves.remove(best);
+                moves.add(0, best);
+                best = root(b, player, depth, moves, true);
+                depthReached = depth;
+                if (Math.abs(value) > Evaluator.WIN)
+                    break; // fin de partie forcée trouvée avant l'horizon : chercher plus loin ne la changera pas
+            }
+        } catch (Timeout e) {
+            // itération interrompue : on garde le coup de la dernière profondeur complète
+        } finally {
+            AlphaBeta.deadline = noDeadline();
+        }
+        return best;
+    }
+
+    /**
+     * Échéance qui n'arrive jamais en pratique (dans 146 ans), pour les recherches à profondeur fixe.
+     *
+     * @return une échéance selon {@link System#nanoTime()}
+     */
+    private static long noDeadline() {
+        return System.nanoTime() + Long.MAX_VALUE / 2;
     }
 
     /**
@@ -43,8 +119,7 @@ final class AlphaBeta {
     }
 
     /**
-     * Racine de la recherche, commune à Minimax et à alpha-bêta : essaie chaque coup et garde le premier qui obtient
-     * le meilleur score.
+     * Recherche à profondeur fixe, sans échéance, commune à Minimax et à alpha-bêta.
      *
      * @param b      position actuelle ; elle doit être identique au retour de la méthode
      * @param player joueur qui doit jouer
@@ -56,11 +131,27 @@ final class AlphaBeta {
     private static Move search(Board b, int player, int depth, boolean prune) {
         if (depth < 1)
             throw new IllegalArgumentException("La profondeur doit être au moins 1 : " + depth);
-
         nodes = 0;
+        deadline = noDeadline();
+        return root(b, player, depth, MoveGenerator.moves(b, player), prune);
+    }
+
+    /**
+     * Racine de la recherche : essaie chaque coup dans l'ordre donné et garde le premier qui obtient le meilleur
+     * score, rangé dans {@link #value}.
+     *
+     * @param b      position actuelle ; elle doit être identique au retour de la méthode
+     * @param player joueur qui doit jouer
+     * @param depth  profondeur de recherche, en demi-coups, au moins 1
+     * @param moves  coups valides de player, dans l'ordre où les explorer
+     * @param prune  true pour l'élagage alpha-bêta, false pour Minimax
+     * @return le meilleur coup trouvé, ou {@code null} si moves est vide
+     * @throws Timeout si l'échéance est dépassée ; le plateau est alors remis dans son état initial
+     */
+    private static Move root(Board b, int player, int depth, List<Move> moves, boolean prune) {
         Move best = null;
         int bestScore = Integer.MIN_VALUE;
-        for (Move m : MoveGenerator.moves(b, player)) {
+        for (Move m : moves) {
             b.play(m);
             int score;
             try {
@@ -75,6 +166,7 @@ final class AlphaBeta {
                 bestScore = score;
             }
         }
+        value = bestScore;
         return best;
     }
 
@@ -124,7 +216,9 @@ final class AlphaBeta {
      *         égale à alpha ou au moins égale à beta, du même côté que la valeur de minMax
      */
     private static int alphaBeta(Board b, boolean isMax, int player, int depth, int alpha, int beta) {
-        nodes++;
+        // Échéance vérifiée toutes les 256 positions : assez souvent pour s'arrêter à temps, sans ralentir la recherche
+        if ((++nodes & 255) == 0 && System.nanoTime() - deadline > 0)
+            throw TIMEOUT;
         int toMove = isMax ? player : 1 - player;
         // Mêmes feuilles et mêmes fins de partie que minMax, pour choisir les mêmes coups
         if (depth == 0 && MoveGenerator.destinations(b, toMove).length > 0)
