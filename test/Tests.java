@@ -485,6 +485,21 @@ class Tests {
         evalBlack = Evaluator.evaluate(b, BLACK);
         check(evalRed == -15 && evalBlack == 15, "mobilité du joueur moins celle de l'adversaire",
                 "rouge " + evalRed + ", noir " + evalBlack);
+
+        // Noir en A1 bloqué par A2, B1 et le pion rouge en B2 : le rouge doit bouger et lui libère B2. En phase 1, il
+        // ne peut détruire qu'à distance 3 de A1, donc aucun coup rouge ne bloque vraiment le noir.
+        b = board("B2", "A1", "A2", "B1");
+        boolean blocks = false;
+        for (Move m : MoveGenerator.moves(b, RED)) {
+            b.play(m);
+            blocks |= MoveGenerator.moves(b, BLACK).isEmpty();
+            b.undo(m);
+        }
+        evalRed = Evaluator.evaluate(b, RED);
+        evalBlack = Evaluator.evaluate(b, BLACK);
+        check(!blocks && evalRed > 0 && evalRed < Evaluator.WIN && evalBlack == -evalRed,
+                "pion bloqué par le pion adverse : pas encore perdu", "rouge " + evalRed + ", noir " + evalBlack
+                        + (blocks ? ", un coup rouge bloque le noir" : ""));
     }
 
     /** Recherche du meilleur coup : {@link AlphaBeta#bestMoveMinimax} ou {@link AlphaBeta#bestMove}. */
@@ -565,6 +580,11 @@ class Tests {
      */
     static void timedSearch() {
         final int RED = GameConnection.RED;
+        long t5000 = Client.searchTime(5000), t1000 = Client.searchTime(1000), t100 = Client.searchTime(100);
+        check(t5000 == 4_500_000_000L && t1000 == 850_000_000L && t100 == 20_000_000L,
+                "temps de recherche : réserve de 10 %, d'au moins 150 ms, et 20 ms au minimum",
+                "5000 ms -> " + t5000 / 1_000_000 + " ms, 1000 -> " + t1000 / 1_000_000 + ", 100 -> " + t100 / 1_000_000);
+
         Board b = board("G1", "F12");
         int[] initial = b.cells.clone();
         List<Move> legal = MoveGenerator.moves(b, RED);
@@ -602,9 +622,9 @@ class Tests {
 
     /**
      * Table de transposition (T-04) : la clé de Zobrist mise à jour par play et undo est celle qu'on obtient en
-     * relisant le plateau, et la table remplie par une recherche fait aller la suivante plus loin. Que la table ne
-     * change pas le coup choisi à profondeur égale est vérifié par le groupe CP1-10 : alpha-bêta, avec la table,
-     * choisit le même coup que Minimax, qui n'en a pas.
+     * relisant le plateau, et une fin de partie relue dans la table garde sa valeur. Que la table ne change pas le
+     * coup choisi à profondeur égale est vérifié par le groupe CP1-10 : alpha-bêta, avec la table, choisit le même
+     * coup que Minimax, qui n'en a pas.
      */
     static void transpositions() {
         Random rnd = new Random(2026);
@@ -638,14 +658,19 @@ class Tests {
         check(hashes.size() == distinct.size(), "positions différentes, clés différentes",
                 distinct.size() + " positions distinctes, " + hashes.size() + " clés distinctes");
 
-        Board b = board("G1", "F12", "F6", "G7");
-        AlphaBeta.bestMoveUntil(b, GameConnection.RED, System.nanoTime() + 300_000_000L);
-        int first = AlphaBeta.depthReached;
-        long firstNodes = AlphaBeta.nodes;
-        AlphaBeta.bestMoveUntil(b, GameConnection.RED, System.nanoTime() + 300_000_000L);
-        check(AlphaBeta.depthReached >= first, "même position, table déjà remplie : au moins aussi profond",
-                "profondeur " + first + " (" + firstNodes + " noeuds), puis " + AlphaBeta.depthReached + " ("
-                        + AlphaBeta.nodes + " noeuds)");
+        // La même fin de partie cherchée deux fois : la deuxième recherche relit, avec moins de profondeur restante,
+        // des valeurs de fin de partie rangées par la première, ce qui exerce leur conversion (toTable, fromTable)
+        Board b = trapBoard();
+        AlphaBeta.bestMove(b, GameConnection.RED, 1); // une recherche à profondeur fixe vide la table
+        Move first = AlphaBeta.bestMoveUntil(b, GameConnection.RED, System.nanoTime() + 3_000_000_000L);
+        int firstValue = AlphaBeta.value, firstDepth = AlphaBeta.depthReached;
+        Move again = AlphaBeta.bestMoveUntil(b, GameConnection.RED, System.nanoTime() + 3_000_000_000L);
+        check(first != null && first.equals(again) && AlphaBeta.value == firstValue
+                        && Math.abs(firstValue) >= Evaluator.WIN, // issue décidée : valeur de fin de partie
+                "fin de partie cherchée deux fois avec la table : même coup, même valeur", (first == null ? "null"
+                        : first.notation(b)) + " valeur " + firstValue + " profondeur "
+                        + firstDepth + ", puis " + (again == null ? "null" : again.notation(b)) + " valeur "
+                        + AlphaBeta.value + " profondeur " + AlphaBeta.depthReached);
     }
 
     /**

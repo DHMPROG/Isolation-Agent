@@ -53,63 +53,68 @@ class Client {
                     break;
                 }
 
-                switch (message.getCommand()) {
+                // Un message illisible ou inattendu fait au pire perdre la partie en cours, jamais les suivantes
+                try {
+                    switch (message.getCommand()) {
 
-                    case GameConnection.GAME_INFO:
-                        game = connection.parseGameInfo(message);
-                        System.out.println(
-                            "Nouvelle partie :"
-                            + "\n  Plateau : " + game.getRows() + " x " + game.getCols()
-                            + "\n  Temps maximal par coup : "
-                            + game.getMaxMoveTime() + " ms");
-                        break;
+                        case GameConnection.GAME_INFO:
+                            game = connection.parseGameInfo(message);
+                            System.out.println(
+                                "Nouvelle partie :"
+                                + "\n  Plateau : " + game.getRows() + " x " + game.getCols()
+                                + "\n  Temps maximal par coup : "
+                                + game.getMaxMoveTime() + " ms");
+                            break;
 
-                    case GameConnection.PLAY_RED:
-                        // Le serveur n'envoie pas de message 3 avant le premier coup : le rouge joue dès maintenant
-                        board = new Board(game.getCols(), game.getRows(), message.getData());
-                        System.out.println("Nouvelle partie! Vous jouez rouge.");
-                        playBest(connection, board, game, received);
-                        break;
+                        case GameConnection.PLAY_RED:
+                            // Le serveur n'envoie pas de message 3 avant le premier coup : le rouge joue dès maintenant
+                            board = new Board(game.getCols(), game.getRows(), message.getData());
+                            System.out.println("Nouvelle partie! Vous jouez rouge.");
+                            playBest(connection, board, game, received);
+                            break;
 
-                    case GameConnection.PLAY_BLACK:
-                        board = new Board(game.getCols(), game.getRows(), message.getData());
-                        System.out.println("Nouvelle partie! Vous jouez noir.");
-                        System.out.println("Attendez le coup des rouges.");
-                        break;
+                        case GameConnection.PLAY_BLACK:
+                            board = new Board(game.getCols(), game.getRows(), message.getData());
+                            System.out.println("Nouvelle partie! Vous jouez noir.");
+                            System.out.println("Attendez le coup des rouges.");
+                            break;
 
-                    case GameConnection.PLAY:
-                        // TODO CP2-03 : vérifier que le coup adverse est valide avant de l'appliquer
-                        System.out.println("Dernier coup : " + message.getData());
-                        Move last = Move.parse(message.getData(), board);
-                        if (last != null) // null : coup factice A8-A8 d'une ancienne version du serveur
-                            board.play(last);
-                        playBest(connection, board, game, received);
-                        break;
+                        case GameConnection.PLAY:
+                            // TODO CP2-03 : vérifier que le coup adverse est valide avant de l'appliquer
+                            System.out.println("Dernier coup : " + message.getData());
+                            Move last = Move.parse(message.getData(), board);
+                            if (last != null) // null : coup factice A8-A8 d'une ancienne version du serveur
+                                board.play(last);
+                            playBest(connection, board, game, received);
+                            break;
 
-                    case GameConnection.INVALID_MOVE:
-                        // TODO CP2-04 : annuler notre coup sur le plateau et en proposer un autre
-                        System.out.println("Coup refusé par le serveur.");
-                        break;
+                        case GameConnection.INVALID_MOVE:
+                            // TODO CP2-04 : annuler notre coup sur le plateau et en proposer un autre
+                            System.out.println("Coup refusé par le serveur.");
+                            break;
 
-                    case GameConnection.GAME_OVER:
-                        if (message.getData().isEmpty()) {
-                            System.out.println("Partie terminée.");
-                        }
-                        else {
-                            System.out.println("Partie terminée. Dernier coup : "+ message.getData());
-                        }
-                        break;
+                        case GameConnection.GAME_OVER:
+                            if (message.getData().isEmpty()) {
+                                System.out.println("Partie terminée.");
+                            }
+                            else {
+                                System.out.println("Partie terminée. Dernier coup : "+ message.getData());
+                            }
+                            break;
 
-                    default:
-                        System.out.println(
-                                "Commande inconnue : "
-                                + message.getCommand());
-                        break;
+                        default:
+                            System.out.println(
+                                    "Commande inconnue : "
+                                    + message.getCommand());
+                            break;
+                    }
+                } catch (IOException | RuntimeException e) {
+                    System.out.println("Message ignoré (" + e + ") : " + message.getCommand() + " "
+                            + message.getData());
                 }
             }
 
-        } catch (IOException | IllegalArgumentException e) {
-            // TODO CP2-05 : un message invalide ne doit pas arrêter le client pour toutes les parties suivantes
+        } catch (IOException e) {
             System.out.println("Erreur réseau : " + e.getMessage());
         }
     }
