@@ -11,6 +11,12 @@ import java.util.List;
  *
  * <p>Les cases sont des indices dans {@link Board#cells}. Les méthodes retournent des tableaux d'entiers plutôt que
  * des listes d'objets, car elles sont appelées à chaque noeud de la recherche.
+ *
+ * <p>Labo Isolation - GR03 - Équipe 307
+ *
+ * @author Amine Dahmane
+ * @author Eliott Demers-Gagné
+ * @author Mattias Gasparello
  */
 final class MoveGenerator {
 

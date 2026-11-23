@@ -10,9 +10,14 @@ import java.util.regex.Pattern;
  * notation du serveur : colonnes A, B, ... de gauche à droite, rangées 1, 2, ... de bas en haut, par exemple
  * "G1-E3-C12".
  *
+ * <p>Labo Isolation - GR03 - Équipe 307
+ *
  * @param from    case de départ du pion
  * @param to      case d'arrivée du pion
  * @param destroy case détruite après le déplacement
+ * @author Amine Dahmane
+ * @author Eliott Demers-Gagné
+ * @author Mattias Gasparello
  */
 record Move(int from, int to, int destroy) {
 
