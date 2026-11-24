@@ -1,4 +1,5 @@
 import java.io.*;
+import java.util.*;
 
 /**
  * Point d'entrée du programme ({@code java -jar Client-eq307.jar [hote] [port]}) : se connecte au serveur de jeu
@@ -15,6 +16,9 @@ import java.io.*;
  * @author Mattias Gasparello
  */
 class Client {
+
+    static Move lastMove;
+    static List<Move> refused = new ArrayList<>();
 
     /**
      * Temps de recherche permis pour un coup (CP2-01) : le temps maximal reçu dans le message 0, moins une réserve
@@ -89,17 +93,25 @@ class Client {
                             break;
 
                         case GameConnection.INVALID_MOVE:
-                            // TODO CP2-04 : annuler notre coup sur le plateau et en proposer un autre
-                            System.out.println("Coup refusé par le serveur.");
+                            System.out.println("Coup refusé par le serveur : " + lastMove.notation(board));
+                            board.undo(lastMove);
+                            refused.add(lastMove);
+                            List<Move> moves = MoveGenerator.moves(board, game.getSide());
+                            moves.removeAll(refused);
+                            if (moves.isEmpty()) {
+                                System.out.println("Aucun autre coup possible.");
+                                break;
+                            }
+                            lastMove = moves.get(0);
+                            connection.sendMove(lastMove.notation(board));
+                            System.out.println("Nouveau coup : " + lastMove.notation(board));
+                            board.play(lastMove);
                             break;
 
                         case GameConnection.GAME_OVER:
-                            if (message.getData().isEmpty()) {
-                                System.out.println("Partie terminée.");
-                            }
-                            else {
-                                System.out.println("Partie terminée. Dernier coup : "+ message.getData());
-                            }
+                            System.out.println("Partie terminée : " + message.getData());
+                            lastMove = null;
+                            refused.clear();
                             break;
 
                         default:
@@ -130,6 +142,7 @@ class Client {
      */
     static void playBest(GameConnection connection, Board board, GameConnection.GameInfo game, long received)
             throws IOException {
+        refused.clear();
         Move move = AlphaBeta.bestMoveUntil(board, game.getSide(), received + searchTime(game.getMaxMoveTime()));
         if (move == null) {
             System.out.println("Aucun coup possible : le serveur va annoncer la fin de la partie.");
@@ -139,6 +152,7 @@ class Client {
         System.out.println("Notre coup : " + move.notation(board) + " (" + (System.nanoTime() - received) / 1_000_000
                 + " ms, profondeur " + AlphaBeta.depthReached + ", " + AlphaBeta.nodes + " noeuds)");
         board.play(move);
+        lastMove = move;
         System.out.println(board);
     }
 }
