@@ -84,11 +84,9 @@ class Client {
                             break;
 
                         case GameConnection.PLAY:
-                            // TODO CP2-03 : vérifier que le coup adverse est valide avant de l'appliquer
                             System.out.println("Dernier coup : " + message.getData());
-                            Move last = Move.parse(message.getData(), board);
-                            if (last != null) // null : coup factice A8-A8 d'une ancienne version du serveur
-                                board.play(last);
+                            if (!playOpponentMove(board, message.getData(), 1 - game.getSide()))
+                                System.out.println("Coup adverse invalide selon nos règles : " + message.getData());
                             playBest(connection, board, game, received);
                             break;
 
@@ -129,6 +127,27 @@ class Client {
         } catch (IOException e) {
             System.out.println("Erreur réseau : " + e.getMessage());
         }
+    }
+
+    /**
+     * Vérifie le coup adverse reçu dans le message 3, puis l'applique au plateau (CP2-03). Le serveur est l'arbitre :
+     * un coup qu'il a accepté mais que nos règles refusent est quand même appliqué s'il déplace bien le pion adverse,
+     * pour que notre plateau reste celui du serveur. Sinon, il n'est pas applicable et le plateau ne change pas.
+     *
+     * @param board    plateau de la partie en cours
+     * @param data     coup reçu, par exemple "G1 - E3 - C12"
+     * @param opponent couleur de l'adversaire
+     * @return true si le coup fait partie des coups valides de l'adversaire, ou si c'est le coup factice A8-A8
+     * @throws IllegalArgumentException si le coup est illisible ou sort du plateau
+     */
+    static boolean playOpponentMove(Board board, String data, int opponent) {
+        Move m = Move.parse(data, board);
+        if (m == null) // coup factice A8-A8 d'une ancienne version du serveur : rien à jouer
+            return true;
+        boolean valid = MoveGenerator.moves(board, opponent).contains(m);
+        if (valid || m.from() == board.pawn[opponent])
+            board.play(m);
+        return valid;
     }
 
     /**

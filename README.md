@@ -114,6 +114,13 @@ Un coup est composé de trois cases : départ, arrivée, case détruite. Le serv
 
 L'énoncé indique que le rouge reçoit le coup factice `3 A8-A8` avant son premier coup. Le serveur actuel (protocole 2) ne l'envoie pas : le rouge doit jouer dès la réception du message `1`, comme le fait `Client.java`. `Move.parse` reconnaît tout de même `A8-A8` (il retourne `null`) au cas où une autre version du serveur l'enverrait.
 
+Comportement du client sur les cas particuliers :
+
+- **Coup adverse invalide (CP2-03)** : chaque coup reçu dans le message 3 est comparé aux coups valides de l'adversaire (`Client.playOpponentMove`). Un coup invalide est signalé à la console (« Coup adverse invalide selon nos règles »). Comme le serveur est l'arbitre et l'a accepté, il est quand même appliqué s'il déplace bien le pion adverse, pour que notre plateau reste celui du serveur.
+- **Coup refusé, message 4 (CP2-04)** : le client annule son coup sur le plateau et envoie aussitôt un autre coup valide, jamais un coup déjà refusé.
+- **Fin de partie, message 5** : le résultat (`WIN`, `LOSS`, `DRAW` ou `TIMEOUT`) est affiché, puis le client attend la partie suivante sur la même connexion.
+- **Message illisible ou inattendu** : il est ignoré (« Message ignoré ») et n'arrête jamais le client ; au pire la partie en cours est perdue.
+
 ## Structure du dépôt
 
 - `client/Client.java` : point d'entrée (`main`). Suit la partie sur un `Board`, joue les coups choisis par `AlphaBeta` dans le temps permis par le serveur et affiche après chacun de ses coups le temps écoulé depuis la demande du serveur, la profondeur atteinte (`AlphaBeta.depthReached`), le nombre de positions explorées (`AlphaBeta.nodes`) et le plateau (`Board.toString`).

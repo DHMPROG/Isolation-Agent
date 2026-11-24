@@ -68,6 +68,7 @@ class Tests {
         group("Affichage du plateau (CP1-12)", Tests::boardDisplay);
         group("Temps et approfondissement itératif (CP2-01, CP2-02)", Tests::timedSearch);
         group("Table de transposition (T-04)", Tests::transpositions);
+        group("Coup adverse (CP2-03)", Tests::opponentMove);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -671,6 +672,35 @@ class Tests {
                         : first.notation(b)) + " valeur " + firstValue + " profondeur "
                         + firstDepth + ", puis " + (again == null ? "null" : again.notation(b)) + " valeur "
                         + AlphaBeta.value + " profondeur " + AlphaBeta.depthReached);
+    }
+
+    /**
+     * Vérification du coup adverse (CP2-03) : un coup légal est accepté et appliqué ; un coup illégal est détecté
+     * sans planter, appliqué seulement s'il déplace le pion adverse (le serveur fait foi) ; un coup illisible est
+     * refusé avec IllegalArgumentException, que le client attrape.
+     */
+    static void opponentMove() {
+        final int BLACK = GameConnection.BLACK;
+        Board b = board("G1", "F12");
+        boolean ok = Client.playOpponentMove(b, "F12 - F11 - G4", BLACK);
+        check(ok && b.pawn[BLACK] == sq("F11") && b.cells[sq("G4")] == Board.DESTROYED,
+                "coup légal accepté et appliqué", "noir en " + name(b.pawn[BLACK]));
+
+        // Phase 1 : il faut détruire à distance 3 du pion rouge (G1), G2 est à distance 1
+        b = board("G1", "F12");
+        ok = Client.playOpponentMove(b, "F12 - F11 - G2", BLACK);
+        check(!ok && b.pawn[BLACK] == sq("F11") && b.cells[sq("G2")] == Board.DESTROYED,
+                "destruction illégale détectée, coup appliqué comme le serveur l'a fait",
+                "noir en " + name(b.pawn[BLACK]));
+
+        b = board("G1", "F12");
+        int[] initial = b.cells.clone();
+        ok = Client.playOpponentMove(b, "A1 - A2 - A3", BLACK);
+        check(!ok && Arrays.equals(b.cells, initial) && b.pawn[BLACK] == sq("F12"),
+                "coup qui ne part pas du pion adverse détecté, plateau inchangé");
+
+        check(Client.playOpponentMove(board("G1", "F12"), "A8-A8", BLACK), "coup factice A8-A8 accepté");
+        checkRejected(() -> Client.playOpponentMove(board("G1", "F12"), "bonjour", BLACK), "coup illisible refusé");
     }
 
     /**

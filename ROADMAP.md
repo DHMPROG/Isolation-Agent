@@ -134,8 +134,8 @@ Objectif : le programme est testé en rouge et en noir, respecte le temps allou�
 |---|---|---|---|---|
 | [CP2-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/19) | Gestion du temps par coup | CP1-10 | @DHMPROG | Terminé |
 | [CP2-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/20) | Approfondissement itératif (iterative deepening) | CP2-01 | @DHMPROG | Terminé |
-| [CP2-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/21) | Validation du coup reçu de l'adversaire | CP1-06 | @SillyBiIIy | En cours |
-| [CP2-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/22) | Gestion des messages 4 (coup invalide) et 5 (fin de partie) | CP1-11 | @PeetaBread | En cours |
+| [CP2-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/21) | Validation du coup reçu de l'adversaire | CP1-06 | @DHMPROG | Terminé |
+| [CP2-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/22) | Gestion des messages 4 (coup invalide) et 5 (fin de partie) | CP1-11 | @PeetaBread | Terminé |
 | [CP2-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/23) | Enchaîner plusieurs parties sans redémarrer le client | CP1-11 | @DHMPROG | Terminé |
 | [CP2-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/24) | Tests complets comme joueur rouge et comme joueur noir | CP2-02, CP2-05 | @DHMPROG | Terminé |
 | [CP2-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/25) | Générer Client-eq307.jar et le valider sur une machine du laboratoire | CP1-11 | - | À faire |
@@ -197,3 +197,5 @@ Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code 
 | 2026-11-21 | @DHMPROG | T-03, T-02 | Partition et six variantes d'évaluation comparées en séries de 40 et 100 parties : aucune ne bat la différence de mobilité ; la partition (103 victoires sur 240) est retirée. Détail dans le README, section « Comparer deux versions de l'IA » |
 | 2026-11-21 | @DHMPROG | CP2-06 | Séries contre le serveur niveau 1, pilotées par UI Automation : 1 s par coup, 10 victoires sur 10 en rouge et 10 sur 10 en noir ; 5 s par coup, 4 victoires sur 5 en rouge et 5 sur 5 en noir. Aucun dépassement de temps ni coup refusé, coup le plus long 4510 ms sur 5000 |
 | 2026-11-21 | @DHMPROG | T-02, CP2-05 | Revue et audit du dépôt : un pion bloqué en partie par le pion adverse n'est plus évalué comme perdu, un message illisible n'arrête plus le client, tests du temps de recherche et de la table de transposition |
+| 2026-11-24 | @PeetaBread | CP2-04 | Message 4 : notre coup est annulé et un autre coup valide est envoyé, sans jamais renvoyer un coup refusé ; message 5 : résultat affiché |
+| 2026-11-24 | @DHMPROG | CP2-03, CP2-04 | CP2-03 repris (échéance du lendemain) : coup adverse vérifié et signalé s'il est invalide, appliqué quand même s'il déplace le pion adverse (le serveur fait foi), avec ses tests. CP2-03 et CP2-04 vérifiés de bout en bout avec un faux serveur : nouveau coup valide 13 ms après un message 4, coup adverse invalide signalé sans arrêt, deux parties sur la même connexion |
