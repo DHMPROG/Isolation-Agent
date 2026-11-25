@@ -1,4 +1,6 @@
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 /**
  * Choix du coup à jouer : algorithme Minimax avec élagage alpha-bêta, à profondeur fixe ({@link #bestMove}) ou par
@@ -241,6 +243,10 @@ final class AlphaBeta {
         List<Move> moves = MoveGenerator.moves(b, toMove);
         if (moves.isEmpty())
             return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
+        
+        if(depth >= 3)      //MODIFICATION CAN BE MADE
+            orderMoves(moves, b, player, isMax);
+
         if (hashMove >= 0) // le meilleur coup trouvé la dernière fois d'abord : il provoque souvent la coupure
             for (int i = 1; i < moves.size(); i++)
                 if (packed(moves.get(i), b) == hashMove) {
@@ -332,5 +338,25 @@ final class AlphaBeta {
      */
     private static int fromTable(int v, int depth) {
         return v > Evaluator.WIN / 2 ? v + depth : v < -Evaluator.WIN / 2 ? v - depth : v;
+    }
+
+
+
+    /**
+     * 
+     */
+    private static void orderMoves(List<Move> moves, Board board, int player, boolean isMax) {
+        Map<Move , Integer> moveScores = new HashMap<>();
+        for (Move m : moves) {
+            board.play(m);
+
+            try {
+                moveScores.put(m, Evaluator.evaluate(board, player));
+            } finally {
+                board.undo(m);
+            }
+        }
+
+        moves.sort((a,b) -> isMax ? Integer.compare(moveScores.get(b), moveScores.get(a)) : Integer.compare(moveScores.get(a), moveScores.get(b)));
     }
 }

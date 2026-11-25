@@ -85,8 +85,19 @@ class Client {
 
                         case GameConnection.PLAY:
                             System.out.println("Dernier coup : " + message.getData());
-                            if (!playOpponentMove(board, message.getData(), 1 - game.getSide()))
+                            if(board == null){
+                                System.out.println("Plateau non initialisé, impossible de jouer le coup.");
+                                break;
+                            }
+                            boolean valid = playOpponentMove(board, message.getData(), 1 - game.getSide());
+                            if (!valid){
                                 System.out.println("Coup adverse invalide selon nos règles : " + message.getData());
+                                System.out.println("Arrêt de la partie en cours, le plateau est réinitialisé.");
+                                board = null;
+                                break;
+                            }
+                            // if (!playOpponentMove(board, message.getData(), 1 - game.getSide()))
+                            //     System.out.println("Coup adverse invalide selon nos règles : " + message.getData());
                             playBest(connection, board, game, received);
                             break;
 
@@ -145,9 +156,14 @@ class Client {
         if (m == null) // coup factice A8-A8 d'une ancienne version du serveur : rien à jouer
             return true;
         boolean valid = MoveGenerator.moves(board, opponent).contains(m);
-        if (valid || m.from() == board.pawn[opponent])
-            board.play(m);
-        return valid;
+        
+        // if (valid || m.from() == board.pawn[opponent])
+        //     board.play(m);
+        // return valid;
+        if(!valid)
+            return false;
+        board.play(m);
+        return true;
     }
 
     /**
