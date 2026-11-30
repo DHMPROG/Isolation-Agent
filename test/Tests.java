@@ -416,7 +416,7 @@ class Tests {
         Random rnd = new Random(2026);
         int games = 300, positions = 0, totalMoves = 0, maxMoves = 0, plies = 0, maxDestroyed = 0;
         String illegal = null;
-        boolean duplicates = false, undoOk = true;
+        boolean duplicates = false, undoOk = true, mobilityOk = true;
 
         for (int game = 0; game < games; game++) {
             Board b = board("G1", "F12");
@@ -440,6 +440,8 @@ class Tests {
                         illegal = m.notation(b) + " (partie " + game + ", " + b.destroyed + " cases détruites)";
                 }
                 duplicates |= new HashSet<>(moves).size() != moves.size();
+                for (int p : new int[] {GameConnection.RED, GameConnection.BLACK})
+                    mobilityOk &= MoveGenerator.mobility(b, p) == MoveGenerator.destinations(b, p).length;
 
                 Move m = moves.get(rnd.nextInt(moves.size()));
                 b.play(m);
@@ -457,6 +459,7 @@ class Tests {
         check(illegal == null, "chaque coup généré respecte les règles",
                 illegal == null ? totalMoves + " coups vérifiés dans " + positions + " positions" : "coup illégal " + illegal);
         check(!duplicates, "aucun coup en double");
+        check(mobilityOk, "mobility égale au nombre de cases d'arrivée, pour les deux joueurs", positions + " positions");
         check(undoOk, "undo ramène au plateau initial", games + " parties");
         check(maxDestroyed >= 20, "la phase 3 est atteinte", "jusqu'à " + maxDestroyed + " cases détruites");
         if (debug)

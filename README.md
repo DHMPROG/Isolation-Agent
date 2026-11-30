@@ -242,6 +242,12 @@ Procédure standard (T-07) pour décider si une modification de l'IA est conserv
 | 2026-11-21 | Mobilité + centralité | Partition (T-03) | 100 | 400 | 46 | 3,8 / 3,8 | Pas de différence mesurable |
 | 2026-11-21 | Mobilité + cases libres du carré 5 x 5 autour du pion | Partition (T-03) | 100 | 400 | 46 | 3,7 / 3,8 | Pas de différence mesurable |
 | 2026-11-21 | Mobilité pondérée par la distance (1, 2, 3) | Sans partition (T-04) | 100 | 400 | 44 | 3,9 / 4,1 | Pas de différence mesurable |
+| 2026-11-30 | Tri des coups, seuil 3 (T-01) | Sans tri (`3ad1cc4`) | 100 | 400 | 55 | 4,2 / 4,1 | Pas de différence mesurable ; gardé, car il divise par 3 les positions explorées à profondeur fixe. Un dépassement de temps (557 ms), pendant que la machine faisait tourner une douzaine de JVM |
+| 2026-11-30 | Tri des coups, seuil 2 | Seuil 3 (T-01) | 100 | 400 | 50 | 4,3 / 4,2 | Pas de différence mesurable : seuil 3 gardé |
+| 2026-11-30 | Meilleur coup de l'itération interrompue gardé (T-01) | Seuil 3 (T-01) | 100 | 400 | 63 | 4,2 / 4,2 | Conservé. Un dépassement de temps (516 ms), pendant que la machine faisait tourner une douzaine de JVM |
+| 2026-11-30 | Réduction des coups tardifs (LMR) : au-delà du 4e coup trié, un demi-coup de moins | Itération interrompue, table des rayons, coups killer | 24 | 400 | 5 | - | Nettement moins bonne : série arrêtée, LMR abandonnée |
+
+Accélérations sans changement de coup (30 novembre) : la table des rayons (T-06) et les coups killer (T-01) laissent le coup choisi identique à profondeur égale ; elles se mesurent donc au temps. Sur 63 positions de parties au hasard, approfondissement itératif jusqu'à la profondeur 5 : la table des rayons rend la recherche environ 1,6 fois plus rapide (même nombre de positions explorées), puis les coups killer font passer de 509 M à 158 M positions et de 92 s à 37 s, avec les mêmes 63 coups choisis.
 
 Bilan des heuristiques (T-02) : aucune variante ne bat la différence de mobilité de CP1-08, qui reste l'évaluation retenue. La table de transposition (T-04) est le seul gain mesuré. Les ouvertures étant tirées au hasard, une série de 40 parties ne permet pas de conclure : seules les séries de 100 parties servent à décider.
 

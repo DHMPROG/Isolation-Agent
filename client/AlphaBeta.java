@@ -32,6 +32,9 @@ final class AlphaBeta {
     /** Échéance de la recherche en cours, selon {@link System#nanoTime()}. */
     private static long deadline;
 
+    /** Meilleur coup de l'itération en cours dans {@link #root}, dès que son premier coup est évalué ; sinon null. */
+    private static Move rootBest;
+
     /** Levée quand l'échéance est dépassée, pour remonter toute la récursion d'un coup (sans pile : plus rapide). */
     private static final class Timeout extends RuntimeException {
         Timeout() {
@@ -57,9 +60,9 @@ final class AlphaBeta {
 
     /**
      * Approfondissement itératif (CP2-02) : alpha-bêta à la profondeur 1, puis 2, 3, ... jusqu'à l'échéance
-     * (CP2-01). Une itération interrompue par l'échéance est abandonnée : le coup retourné est celui de la dernière
-     * profondeur complète. Chaque itération explore d'abord le meilleur coup de la précédente, ce qui améliore
-     * l'élagage.
+     * (CP2-01). Chaque itération explore d'abord le meilleur coup de la précédente, ce qui améliore l'élagage. Quand
+     * l'échéance interrompt une itération, un coup qui y a battu ce premier coup est meilleur, prouvé à une profondeur
+     * de plus : il est retourné (T-01). Sinon, c'est le coup de la dernière profondeur complète.
      *
      * <p>La recherche s'arrête avant l'échéance si le résultat est certain (victoire ou défaite forcée) ou si la
      * profondeur couvre toute la fin de la partie : chaque demi-coup détruit une case, la partie ne peut donc pas
@@ -91,7 +94,8 @@ final class AlphaBeta {
                     break; // fin de partie forcée trouvée avant l'horizon : chercher plus loin ne la changera pas
             }
         } catch (Timeout e) {
-            // itération interrompue : on garde le coup de la dernière profondeur complète
+            if (rootBest != null) // premier coup évalué : rootBest est lui, ou un coup qui l'a battu
+                best = rootBest;
         } finally {
             AlphaBeta.deadline = noDeadline();
         }
@@ -154,6 +158,7 @@ final class AlphaBeta {
     private static Move root(Board b, int player, int depth, List<Move> moves, boolean prune) {
         Move best = null;
         int bestScore = Integer.MIN_VALUE;
+        rootBest = null;
         for (Move m : moves) {
             b.play(m);
             int score;
@@ -165,7 +170,7 @@ final class AlphaBeta {
                 b.undo(m);
             }
             if (best == null || score > bestScore) {
-                best = m;
+                best = rootBest = m;
                 bestScore = score;
             }
         }
@@ -186,7 +191,7 @@ final class AlphaBeta {
         nodes++;
         int toMove = isMax ? player : 1 - player;
         // Feuille : les déplacements suffisent pour savoir si le joueur au trait est bloqué, sans créer tous les coups
-        if (depth == 0 && MoveGenerator.destinations(b, toMove).length > 0)
+        if (depth == 0 && MoveGenerator.mobility(b, toMove) > 0)
             return Evaluator.evaluate(b, player);
         List<Move> moves = MoveGenerator.moves(b, toMove);
         if (moves.isEmpty()) // le joueur au trait ne peut pas jouer et perd ; + depth : préférer la victoire la plus rapide
@@ -224,7 +229,7 @@ final class AlphaBeta {
             throw TIMEOUT;
         int toMove = isMax ? player : 1 - player;
         // Mêmes feuilles et mêmes fins de partie que minMax, pour choisir les mêmes coups
-        if (depth == 0 && MoveGenerator.destinations(b, toMove).length > 0)
+        if (depth == 0 && MoveGenerator.mobility(b, toMove) > 0)
             return Evaluator.evaluate(b, player);
 
         // Table de transposition (T-04) : la clé distingue aussi le joueur au trait et le joueur MAX, car les
@@ -248,12 +253,12 @@ final class AlphaBeta {
         if (depth >= 3)
             orderMoves(moves, b, player, isMax);
 
-        if (hashMove >= 0) // le meilleur coup trouvé la dernière fois d'abord : il provoque souvent la coupure
-            for (int i = 1; i < moves.size(); i++)
-                if (packed(moves.get(i), b) == hashMove) {
-                    moves.set(i, moves.set(0, moves.get(i)));
-                    break;
-                }
+        // Devant : les deux coups « killer » de cette profondeur (T-01), puis, en premier, le meilleur coup trouvé la
+        // dernière fois dans cette position. Ce sont ceux qui provoquent le plus souvent la coupure.
+        int k = 2 * Math.min(depth, KILLER_DEPTHS - 1);
+        promote(moves, b, killer[k + 1]);
+        promote(moves, b, killer[k]);
+        promote(moves, b, hashMove);
 
         int alpha0 = alpha, beta0 = beta;
         int best = isMax ? Integer.MIN_VALUE : Integer.MAX_VALUE;
@@ -274,8 +279,14 @@ final class AlphaBeta {
                 alpha = Math.max(alpha, best);
             else
                 beta = Math.min(beta, best);
-            if (beta <= alpha)
-                break; // élagage : l'autre joueur a déjà mieux ailleurs et ne laissera pas la partie arriver ici
+            if (beta <= alpha) { // élagage : l'autre joueur a déjà mieux ailleurs et ne laissera pas la partie arriver ici
+                int p = packed(m, b);
+                if (killer[k] != p) {
+                    killer[k + 1] = killer[k];
+                    killer[k] = p;
+                }
+                break;
+            }
         }
 
         tableKey[slot] = key; // remplace toujours l'entrée précédente : simple, et la plus récente sert le plus
@@ -302,9 +313,40 @@ final class AlphaBeta {
     /** Nombres au hasard combinés à {@link Board#hash} : MAX au trait, et noir comme joueur MAX. */
     private static final long MAX_TO_MOVE = 0x9E3779B97F4A7C15L, BLACK_IS_MAX = 0xC2B2AE3D27D4EB4FL;
 
-    /** Vide la table : les recherches à profondeur fixe partent ainsi de zéro et restent reproductibles. */
+    /** Nombre de profondeurs restantes distinguées pour les coups killer ; les plus grandes partagent la dernière. */
+    private static final int KILLER_DEPTHS = 64;
+
+    /**
+     * Coups « killer » (T-01) : pour chaque profondeur restante, les deux derniers coups (forme {@link #packed}) qui
+     * ont provoqué une coupure. Dans les positions voisines, le pion au trait est sur la même case : le même coup y
+     * est souvent valide et provoque souvent la même coupure. -1 : aucun.
+     */
+    private static final int[] killer = new int[2 * KILLER_DEPTHS];
+
+    static {
+        java.util.Arrays.fill(killer, -1);
+    }
+
+    /** Vide la table et les coups killer : les recherches à profondeur fixe partent de zéro et restent reproductibles. */
     private static void clearTable() {
         java.util.Arrays.fill(tableKey, 0);
+        java.util.Arrays.fill(killer, -1);
+    }
+
+    /**
+     * Place un coup en tête de liste s'il s'y trouve, sans changer l'ordre des autres.
+     *
+     * @param moves  coups valides
+     * @param b      plateau, pour son nombre de cases
+     * @param packed coup sous la forme {@link #packed}, ou -1 pour ne rien faire
+     */
+    private static void promote(List<Move> moves, Board b, int packed) {
+        if (packed >= 0)
+            for (int i = 1; i < moves.size(); i++)
+                if (packed(moves.get(i), b) == packed) {
+                    moves.add(0, moves.remove(i));
+                    return;
+                }
     }
 
     /**

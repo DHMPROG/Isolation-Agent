@@ -34,8 +34,8 @@ final class Evaluator {
     static int evaluate(Board b, int player) {
 
         int opponent = 1 - player;
-        int playerMobility = MoveGenerator.destinations(b, player).length;
-        int opponentMobility = MoveGenerator.destinations(b, opponent).length;
+        int playerMobility = MoveGenerator.mobility(b, player);
+        int opponentMobility = MoveGenerator.mobility(b, opponent);
         boolean touching = Math.abs(b.pawn[player] % b.cols - b.pawn[opponent] % b.cols) <= 1
                 && Math.abs(b.pawn[player] / b.cols - b.pawn[opponent] / b.cols) <= 1;
         if (playerMobility == 0 && opponentMobility == 0) {

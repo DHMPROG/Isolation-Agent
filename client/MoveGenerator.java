@@ -51,16 +51,36 @@ final class MoveGenerator {
      */
     static int[] destinations(Board b, int player) {
         int[] out = new int[24]; // au plus 8 directions x 3 cases
-        int n = 0;
+        int n = 0, ray = 24 * b.pawn[player];
         for (int dir = 0; dir < 8; dir++) {
             for (int dist = 1; dist <= 3; dist++) {
-                int sq = step(b, b.pawn[player], dir, dist);
+                int sq = b.rays[ray + 3 * dir + dist - 1];
                 if (sq < 0 || b.cells[sq] != Board.EMPTY)
                     break; // bord, case détruite ou pion adverse : le reste de la direction est inaccessible
                 out[n++] = sq;
             }
         }
         return Arrays.copyOf(out, n);
+    }
+
+    /**
+     * Mobilité d'un joueur : le nombre de ses cases d'arrivée, comme {@code destinations(b, player).length}, mais sans
+     * créer de tableau. Appelée à chaque feuille de la recherche (T-06).
+     *
+     * @param b      plateau
+     * @param player joueur
+     * @return le nombre de cases d'arrivée possibles ; 0 si le pion est bloqué
+     */
+    static int mobility(Board b, int player) {
+        int n = 0, ray = 24 * b.pawn[player];
+        for (int dir = 0; dir < 8; dir++)
+            for (int dist = 1; dist <= 3; dist++) {
+                int sq = b.rays[ray + 3 * dir + dist - 1];
+                if (sq < 0 || b.cells[sq] != Board.EMPTY)
+                    break;
+                n++;
+            }
+        return n;
     }
 
     /**
@@ -102,7 +122,7 @@ final class MoveGenerator {
         int n = 0;
         for (int dir = 0; dir < 8; dir++) {
             for (int dist = min; dist <= max; dist++) {
-                int sq = step(b, square, dir, dist);
+                int sq = b.rays[24 * square + 3 * dir + dist - 1];
                 if (sq >= 0 && b.cells[sq] == Board.EMPTY)
                     out[n++] = sq;
             }

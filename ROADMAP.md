@@ -62,6 +62,7 @@ final class Board {
     final int[] pawn = new int[2];  // case du pion de chaque joueur
     int destroyed;                  // nombre de cases détruites
     long hash;                      // clé de Zobrist de la position, tenue à jour par play et undo (T-04)
+    final int[] rays;               // case voisine à 1, 2 ou 3 cases dans chaque direction, -1 hors du plateau (T-06)
     Board(int cols, int rows, String data); // data : valeurs reçues avec les messages 1 et 2
     void play(Move m);              // applique un coup
     void undo(Move m);              // annule le dernier coup appliqué
@@ -76,6 +77,7 @@ record Move(int from, int to, int destroy) {
 
 final class MoveGenerator {
     static int[] destinations(Board b, int player);  // cases d'arrivée du pion de player
+    static int mobility(Board b, int player);        // nombre de cases d'arrivée, sans tableau (T-06)
     static int[] targets(Board b, int opponent);     // cases destructibles autour du pion adverse
     static List<Move> moves(Board b, int player);    // coups complets
 }
@@ -201,3 +203,4 @@ Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code 
 | 2026-11-24 | @DHMPROG | CP2-03, CP2-04 | CP2-03 repris (échéance du lendemain) : coup adverse vérifié et signalé s'il est invalide, appliqué quand même s'il déplace le pion adverse (le serveur fait foi), avec ses tests. CP2-03 et CP2-04 vérifiés de bout en bout avec un faux serveur : nouveau coup valide 13 ms après un message 4, coup adverse invalide signalé sans arrêt, deux parties sur la même connexion |
 | 2026-11-25 | @DHMPROG | CP2-03, CP2-08 | CP2-03 : le coup adverse jugé invalide est de nouveau appliqué s'il part du pion adverse (le serveur fait foi) au lieu d'arrêter la partie ; 115 vérifications passent. Série finale avec le `.jar` présenté (T-01 compris), 5 s par coup contre le niveau 1 : 5 victoires sur 5 en rouge et 5 sur 5 en noir, sans redémarrer le client. Aucun dépassement de temps ni coup refusé, coup le plus long 4509 ms, profondeur moyenne 4,8 à 4,9 |
 | 2026-11-30 | @DHMPROG | CP2-03, CP2-04, CP2-05, T-01 | Corrections de la revue du 25 novembre : garde inutile retirée au message 3, une ligne du serveur qui ne commence pas par un nombre est ignorée au lieu d'arrêter le client (vérifié avec un faux serveur), reprise après un message 4 sortie dans `Client.replacement` et testée, test du piège porté à la profondeur 4 pour que le tri des coups y tourne, javadoc du tri. 118 vérifications passent |
+| 2026-11-30 | @DHMPROG | T-01, T-06 | Le meilleur coup de l'itération interrompue est gardé (63 victoires sur 100 contre la version précédente). Table des rayons et mobilité sans tableau (profil : 70 % du temps passait dans le calcul des cases voisines), puis coups killer : profondeur 5 atteinte 2,5 fois plus vite avec les mêmes coups choisis. Seuil du tri à 2 et réduction des coups tardifs (LMR) essayés et écartés. Ladder log200.thevhome.com : notre .jar du 25 novembre classé 33e sur 38, Elo provisoire 1594 après 8 parties |
