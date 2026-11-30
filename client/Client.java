@@ -49,7 +49,15 @@ class Client {
             System.out.println("Connecté à " + host + ":" + port);
 
             while (true) {
-                GameConnection.Message message = connection.readMessage();
+                GameConnection.Message message;
+                try {
+                    message = connection.readMessage();
+                } catch (IOException e) {
+                    if (!(e.getCause() instanceof NumberFormatException))
+                        throw e; // vraie panne réseau
+                    System.out.println("Message ignoré : " + e.getMessage());
+                    continue;
+                }
                 long received = System.nanoTime(); // le temps permis pour notre coup court dès la demande du serveur
 
                 if (message == null) {
@@ -85,33 +93,19 @@ class Client {
 
                         case GameConnection.PLAY:
                             System.out.println("Dernier coup : " + message.getData());
-                            if(board == null){
-                                System.out.println("Plateau non initialisé, impossible de jouer le coup.");
-                                break;
-                            }
-                            boolean valid = playOpponentMove(board, message.getData(), 1 - game.getSide());
-                            if (!valid){
+                            // Le serveur fait foi : on signale un coup que nos règles refusent, mais on continue à jouer
+                            if (!playOpponentMove(board, message.getData(), 1 - game.getSide()))
                                 System.out.println("Coup adverse invalide selon nos règles : " + message.getData());
-                                System.out.println("Arrêt de la partie en cours, le plateau est réinitialisé.");
-                                board = null;
-                                break;
-                            }
-                            // if (!playOpponentMove(board, message.getData(), 1 - game.getSide()))
-                            //     System.out.println("Coup adverse invalide selon nos règles : " + message.getData());
                             playBest(connection, board, game, received);
                             break;
 
                         case GameConnection.INVALID_MOVE:
                             System.out.println("Coup refusé par le serveur : " + lastMove.notation(board));
-                            board.undo(lastMove);
-                            refused.add(lastMove);
-                            List<Move> moves = MoveGenerator.moves(board, game.getSide());
-                            moves.removeAll(refused);
-                            if (moves.isEmpty()) {
+                            lastMove = replacement(board, game.getSide());
+                            if (lastMove == null) {
                                 System.out.println("Aucun autre coup possible.");
                                 break;
                             }
-                            lastMove = moves.get(0);
                             connection.sendMove(lastMove.notation(board));
                             System.out.println("Nouveau coup : " + lastMove.notation(board));
                             board.play(lastMove);
@@ -156,14 +150,25 @@ class Client {
         if (m == null) // coup factice A8-A8 d'une ancienne version du serveur : rien à jouer
             return true;
         boolean valid = MoveGenerator.moves(board, opponent).contains(m);
-        
-        // if (valid || m.from() == board.pawn[opponent])
-        //     board.play(m);
-        // return valid;
-        if(!valid)
-            return false;
-        board.play(m);
-        return true;
+        if (valid || m.from() == board.pawn[opponent])
+            board.play(m);
+        return valid;
+    }
+
+    /**
+     * Coup de remplacement après un message 4 (CP2-04) : annule {@link #lastMove}, le range parmi les coups refusés,
+     * puis choisit un autre coup valide qui n'a jamais été refusé pendant ce tour.
+     *
+     * @param board plateau de la partie en cours, où lastMove vient d'être appliqué ; lastMove y est annulé
+     * @param side  notre couleur
+     * @return le premier coup valide pas encore refusé, pas encore appliqué, ou {@code null} s'il n'en reste aucun
+     */
+    static Move replacement(Board board, int side) {
+        board.undo(lastMove);
+        refused.add(lastMove);
+        List<Move> moves = MoveGenerator.moves(board, side);
+        moves.removeAll(refused);
+        return moves.isEmpty() ? null : moves.get(0);
     }
 
     /**

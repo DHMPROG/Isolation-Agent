@@ -243,8 +243,9 @@ final class AlphaBeta {
         List<Move> moves = MoveGenerator.moves(b, toMove);
         if (moves.isEmpty())
             return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
-        
-        if(depth >= 3)      //MODIFICATION CAN BE MADE
+
+        // Le tri coûte une évaluation par coup : il ne se rentabilise que s'il reste assez de profondeur sous le noeud
+        if (depth >= 3)
             orderMoves(moves, b, player, isMax);
 
         if (hashMove >= 0) // le meilleur coup trouvé la dernière fois d'abord : il provoque souvent la coupure
@@ -340,10 +341,15 @@ final class AlphaBeta {
         return v > Evaluator.WIN / 2 ? v + depth : v < -Evaluator.WIN / 2 ? v - depth : v;
     }
 
-
-
     /**
-     * 
+     * Ordonnancement des coups (T-01) : chaque coup est joué, la position obtenue est évaluée, puis le coup est
+     * annulé ; les coups sont ensuite triés du plus prometteur au moins prometteur pour le joueur au trait. Essayer
+     * le meilleur coup en premier provoque la coupure alpha-bêta plus tôt.
+     *
+     * @param moves  coups à trier, modifiés sur place
+     * @param board  position actuelle ; elle est identique au retour de la méthode
+     * @param player joueur MAX, du point de vue duquel les positions sont évaluées
+     * @param isMax  true au noeud MAX (meilleure évaluation d'abord), false au noeud MIN (plus faible d'abord)
      */
     private static void orderMoves(List<Move> moves, Board board, int player, boolean isMax) {
         Map<Move , Integer> moveScores = new HashMap<>();

@@ -69,6 +69,7 @@ class Tests {
         group("Temps et approfondissement itératif (CP2-01, CP2-02)", Tests::timedSearch);
         group("Table de transposition (T-04)", Tests::transpositions);
         group("Coup adverse (CP2-03)", Tests::opponentMove);
+        group("Coup refusé par le serveur (CP2-04)", Tests::refusedMove);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -550,7 +551,7 @@ class Tests {
 
         // Tout est détruit sauf 6 cases. Rouge (D2) doit aller en C1 ; s'il détruit B1 ou B2, le noir (A1) bloque
         // ou détruit sa dernière sortie au coup suivant. La profondeur 1 tombe dans le piège, la profondeur 2 l'évite.
-        for (int depth = 2; depth <= 3; depth++) {
+        for (int depth = 2; depth <= 4; depth++) { // à 4, le tri des coups (T-01) tourne sous la racine
             b = trapBoard();
             best = s.best(b, RED, depth);
             check(best != null && best.notation(b).equals("D2-C1-A3"), "profondeur " + depth
@@ -701,6 +702,32 @@ class Tests {
 
         check(Client.playOpponentMove(board("G1", "F12"), "A8-A8", BLACK), "coup factice A8-A8 accepté");
         checkRejected(() -> Client.playOpponentMove(board("G1", "F12"), "bonjour", BLACK), "coup illisible refusé");
+    }
+
+    /**
+     * Reprise après un message 4 (CP2-04) : le coup refusé est annulé, et les coups de remplacement successifs ne
+     * redonnent jamais un coup déjà refusé.
+     */
+    static void refusedMove() {
+        final int RED = GameConnection.RED;
+        Board b = board("G1", "F12");
+        int[] initial = b.cells.clone();
+        Client.refused.clear();
+        Client.lastMove = MoveGenerator.moves(b, RED).get(0);
+        b.play(Client.lastMove);
+        Set<Move> seen = new HashSet<>(Set.of(Client.lastMove));
+        boolean fresh = true;
+        for (int i = 0; i < 3; i++) {
+            Move next = Client.replacement(b, RED);
+            fresh &= next != null && seen.add(next) && Arrays.equals(b.cells, initial) && b.pawn[RED] == sq("G1");
+            if (next == null)
+                break;
+            Client.lastMove = next;
+            b.play(next);
+        }
+        check(fresh, "plateau remis en arrière, jamais un coup déjà refusé", Client.refused.size() + " refus");
+        Client.refused.clear();
+        Client.lastMove = null;
     }
 
     /**

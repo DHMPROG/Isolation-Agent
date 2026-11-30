@@ -117,7 +117,7 @@ L'énoncé indique que le rouge reçoit le coup factice `3 A8-A8` avant son prem
 Comportement du client sur les cas particuliers :
 
 - **Coup adverse invalide (CP2-03)** : chaque coup reçu dans le message 3 est comparé aux coups valides de l'adversaire (`Client.playOpponentMove`). Un coup invalide est signalé à la console (« Coup adverse invalide selon nos règles »). Comme le serveur est l'arbitre et l'a accepté, il est quand même appliqué s'il déplace bien le pion adverse, pour que notre plateau reste celui du serveur.
-- **Coup refusé, message 4 (CP2-04)** : le client annule son coup sur le plateau et envoie aussitôt un autre coup valide, jamais un coup déjà refusé.
+- **Coup refusé, message 4 (CP2-04)** : le client annule son coup sur le plateau et envoie aussitôt un autre coup valide, jamais un coup déjà refusé (`Client.replacement`, testé dans le groupe CP2-04).
 - **Fin de partie, message 5** : le résultat (`WIN`, `LOSS`, `DRAW` ou `TIMEOUT`) est affiché, puis le client attend la partie suivante sur la même connexion.
 - **Message illisible ou inattendu** : il est ignoré (« Message ignoré ») et n'arrête jamais le client ; au pire la partie en cours est perdue.
 
@@ -175,7 +175,7 @@ Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un
 
 ## Tests
 
-Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12, CP2-01 et CP2-02, T-04). Le groupe CP1-10 vérifie aussi qu'alpha-bêta, avec sa table de transposition, choisit le même coup que Minimax à profondeur égale en explorant moins de positions, sur des positions de parties aléatoires. Le groupe CP2-01 vérifie qu'un coup valide est rendu dans le temps permis, même très court, sans abîmer le plateau.
+Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12, CP2-01 à CP2-04, T-04). Le groupe CP1-10 vérifie aussi qu'alpha-bêta, avec sa table de transposition, choisit le même coup que Minimax à profondeur égale en explorant moins de positions, sur des positions de parties aléatoires. Le groupe CP2-01 vérifie qu'un coup valide est rendu dans le temps permis, même très court, sans abîmer le plateau.
 
 - `java Build.java test` affiche seulement les vérifications en échec, avec leur groupe, le résultat attendu et le résultat obtenu, puis un bilan (nombre de vérifications et durée). La commande se termine avec le code 1 s'il y a au moins un échec.
 - `java Build.java test --debug` affiche en plus chaque vérification réussie avec ce que le moteur a produit (par exemple la liste des cases d'arrivée), le bilan et la durée de chaque groupe, et des statistiques sur les parties aléatoires, dont le nombre moyen de coups possibles par position (facteur de branchement de la recherche).
