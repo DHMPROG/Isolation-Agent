@@ -190,9 +190,13 @@ final class AlphaBeta {
     private static int minMax(Board b, boolean isMax, int player, int depth) {
         nodes++;
         int toMove = isMax ? player : 1 - player;
-        // Feuille : les déplacements suffisent pour savoir si le joueur au trait est bloqué, sans créer tous les coups
-        if (depth == 0 && MoveGenerator.mobility(b, toMove) > 0)
-            return Evaluator.evaluate(b, player);
+        // Feuille : les deux mobilités donnent l'évaluation et disent si le joueur au trait est bloqué, sans créer
+        // tous les coups
+        if (depth == 0) {
+            int mine = MoveGenerator.mobility(b, player), theirs = MoveGenerator.mobility(b, 1 - player);
+            if ((isMax ? mine : theirs) > 0)
+                return Evaluator.evaluate(b, player, mine, theirs);
+        }
         List<Move> moves = MoveGenerator.moves(b, toMove);
         if (moves.isEmpty()) // le joueur au trait ne peut pas jouer et perd ; + depth : préférer la victoire la plus rapide
             return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
@@ -229,8 +233,11 @@ final class AlphaBeta {
             throw TIMEOUT;
         int toMove = isMax ? player : 1 - player;
         // Mêmes feuilles et mêmes fins de partie que minMax, pour choisir les mêmes coups
-        if (depth == 0 && MoveGenerator.mobility(b, toMove) > 0)
-            return Evaluator.evaluate(b, player);
+        if (depth == 0) {
+            int mine = MoveGenerator.mobility(b, player), theirs = MoveGenerator.mobility(b, 1 - player);
+            if ((isMax ? mine : theirs) > 0)
+                return Evaluator.evaluate(b, player, mine, theirs);
+        }
 
         // Table de transposition (T-04) : la clé distingue aussi le joueur au trait et le joueur MAX, car les
         // valeurs sont du point de vue de MAX

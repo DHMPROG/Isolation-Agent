@@ -32,10 +32,22 @@ final class Evaluator {
      *         et perdantes doivent recevoir les valeurs extrêmes
      */
     static int evaluate(Board b, int player) {
+        return evaluate(b, player, MoveGenerator.mobility(b, player), MoveGenerator.mobility(b, 1 - player));
+    }
 
+    /**
+     * Même évaluation, avec les deux mobilités déjà calculées : aux feuilles, la recherche les connaît déjà (T-06).
+     *
+     * @param b                plateau à évaluer
+     * @param player           joueur du point de vue duquel la position est évaluée
+     * @param playerMobility   {@code MoveGenerator.mobility(b, player)}
+     * @param opponentMobility {@code MoveGenerator.mobility(b, 1 - player)}
+     * @return la même valeur que {@link #evaluate(Board, int)}
+     */
+    static int evaluate(Board b, int player, int playerMobility, int opponentMobility) {
+        if (playerMobility > 0 && opponentMobility > 0) // cas courant : inutile de savoir si les pions se touchent
+            return playerMobility - opponentMobility;
         int opponent = 1 - player;
-        int playerMobility = MoveGenerator.mobility(b, player);
-        int opponentMobility = MoveGenerator.mobility(b, opponent);
         boolean touching = Math.abs(b.pawn[player] % b.cols - b.pawn[opponent] % b.cols) <= 1
                 && Math.abs(b.pawn[player] / b.cols - b.pawn[opponent] / b.cols) <= 1;
         if (playerMobility == 0 && opponentMobility == 0) {

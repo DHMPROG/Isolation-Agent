@@ -246,6 +246,7 @@ Procédure standard (T-07) pour décider si une modification de l'IA est conserv
 | 2026-11-30 | Tri des coups, seuil 2 | Seuil 3 (T-01) | 100 | 400 | 50 | 4,3 / 4,2 | Pas de différence mesurable : seuil 3 gardé |
 | 2026-11-30 | Meilleur coup de l'itération interrompue gardé (T-01) | Seuil 3 (T-01) | 100 | 400 | 63 | 4,2 / 4,2 | Conservé. Un dépassement de temps (516 ms), pendant que la machine faisait tourner une douzaine de JVM |
 | 2026-11-30 | Réduction des coups tardifs (LMR) : au-delà du 4e coup trié, un demi-coup de moins | Itération interrompue, table des rayons, coups killer | 24 | 400 | 5 | - | Nettement moins bonne : série arrêtée, LMR abandonnée |
+| 2026-11-30 | Version `a39155f` : itération interrompue, table des rayons, coups killer | Version du 25 novembre (tri des coups, seuil 3) | 100 | 400 | 80 | 4,6 / 4,2 | Bilan de la soirée : nettement meilleure, aucun dépassement de temps |
 
 Accélérations sans changement de coup (30 novembre) : la table des rayons (T-06) et les coups killer (T-01) laissent le coup choisi identique à profondeur égale ; elles se mesurent donc au temps. Sur 63 positions de parties au hasard, approfondissement itératif jusqu'à la profondeur 5 : la table des rayons rend la recherche environ 1,6 fois plus rapide (même nombre de positions explorées), puis les coups killer font passer de 509 M à 158 M positions et de 92 s à 37 s, avec les mêmes 63 coups choisis.
 
