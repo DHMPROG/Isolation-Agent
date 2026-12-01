@@ -216,6 +216,26 @@ La pause est limitée à la moitié du temps par coup du serveur, pour ne jamais
 
 Pour évaluer une modification de l'IA, utiliser le mode batch : régler le nombre de parties avant de démarrer. Le serveur enchaîne les parties et affiche le nombre de victoires de chaque couleur et de parties nulles. Une seule partie ne permet pas de conclure, il faut comparer sur un nombre suffisant de parties, en jouant les deux couleurs.
 
+## Fonctionnement de l'IA
+
+À chaque demande de coup (message 3, ou message 1 pour le premier coup des rouges), `Client` appelle `AlphaBeta.bestMoveUntil` avec une échéance : le temps reçu dans le message 0, moins une réserve de 10 % (au moins 150 ms) pour l'envoi du coup et les écarts d'horloge. À 5 s par coup, la recherche dure donc 4,5 s.
+
+| Technique | Tâche | Où | Effet mesuré |
+|---|---|---|---|
+| Minimax avec élagage alpha-bêta | CP1-09, CP1-10 | `AlphaBeta.alphaBeta` | Même coup que Minimax, environ 29 % de ses positions |
+| Approfondissement itératif borné par le temps | CP2-01, CP2-02 | `AlphaBeta.bestMoveUntil` | Profondeur 1, 2, 3, ... jusqu'à l'échéance ; toujours un coup valide |
+| Table de transposition (clé de Zobrist) | T-04 | `tableKey` et tableaux voisins | 68 victoires sur 120 contre la version sans table |
+| Tri des coups par évaluation, quand il reste au moins 3 demi-coups | T-01 | `orderMoves` | 3 fois moins de positions à profondeur fixe |
+| Meilleur coup de l'itération interrompue | T-01 | `AlphaBeta.rootBest` | 63 victoires sur 100 |
+| Coups killer | T-01 | `AlphaBeta.killer` | Profondeur 5 atteinte avec 3 fois moins de positions, mêmes coups |
+| Table des rayons, mobilité sans tableau, deux mobilités par feuille | T-06 | `Board.rays`, `MoveGenerator.mobility` | Recherche environ 2 fois plus rapide, mêmes coups |
+
+L'évaluation (`Evaluator`) est la différence de mobilité : nombre de cases d'arrivée du joueur moins celles de l'adversaire, et `WIN` ou `-WIN` quand un pion est bloqué. Les variantes plus riches essayées (voir le tableau ci-dessous) ont toutes fait moins bien : à temps égal, chercher un demi-coup plus loin vaut plus qu'une évaluation plus fine.
+
+Bilan au 30 novembre, version `eb3aeeb` (ou `a39155f`, mêmes coups, plus lente) : 80 victoires sur 100 contre la version du 25 novembre, et contre le serveur à 5 s par coup, 10 victoires sur 10 au niveau 2 et 8 sur 10 au niveau 3 (5 sur 5 en rouge, 3 sur 5 en noir), sans dépassement de temps.
+
+Recherche sur plusieurs fils (« Lazy SMP », T-06) : essayée le 30 novembre et **non retenue**. Une recherche par processeur logique moins un (15 sur notre machine), chacune avec sa copie du plateau, toutes partageant une table de transposition sans verrou. À 1 s par coup, les 15 fils explorent 4 fois plus de positions, mais finissent presque la même profondeur (4,78 contre 4,73) : ils refont surtout le même travail. Faire commencer chaque fil par un coup de racine différent fait monter la profondeur à 4,94, mais cette version perd contre la version à un fil (37 parties sur 96, machine à court de mémoire pendant la série). Le code est gardé sur la branche `t06-multithread`.
+
 ## Comparer deux versions de l'IA
 
 Procédure standard (T-07) pour décider si une modification de l'IA est conservée. Elle utilise `test/Arena.java`, un arbitre local qui parle le même protocole que le serveur : il lance les deux `.jar` avec `java -jar`, comme lors de la correction, et leur fait jouer toutes les parties sur la même connexion.
@@ -247,10 +267,12 @@ Procédure standard (T-07) pour décider si une modification de l'IA est conserv
 | 2026-11-30 | Meilleur coup de l'itération interrompue gardé (T-01) | Seuil 3 (T-01) | 100 | 400 | 63 | 4,2 / 4,2 | Conservé. Un dépassement de temps (516 ms), pendant que la machine faisait tourner une douzaine de JVM |
 | 2026-11-30 | Réduction des coups tardifs (LMR) : au-delà du 4e coup trié, un demi-coup de moins | Itération interrompue, table des rayons, coups killer | 24 | 400 | 5 | - | Nettement moins bonne : série arrêtée, LMR abandonnée |
 | 2026-11-30 | Version `a39155f` : itération interrompue, table des rayons, coups killer | Version du 25 novembre (tri des coups, seuil 3) | 100 | 400 | 80 | 4,6 / 4,2 | Bilan de la soirée : nettement meilleure, aucun dépassement de temps |
+| 2026-11-30 | 15 fils (Lazy SMP), table partagée sans verrou | Un fil (`eb3aeeb`) | 100 | 400 | 55 | 4,5 / 4,5 | Pas de différence mesurable |
+| 2026-11-30 | 15 fils, chaque fil d'aide commence par un coup de racine différent | Un fil (`eb3aeeb`) | 96 | 400 | 37 | - | Moins bonne (série arrêtée à 96 parties : mémoire de la machine épuisée) ; multithread non retenu |
 
 Accélérations sans changement de coup (30 novembre) : la table des rayons (T-06) et les coups killer (T-01) laissent le coup choisi identique à profondeur égale ; elles se mesurent donc au temps. Sur 63 positions de parties au hasard, approfondissement itératif jusqu'à la profondeur 5 : la table des rayons rend la recherche environ 1,6 fois plus rapide (même nombre de positions explorées), puis les coups killer font passer de 509 M à 158 M positions et de 92 s à 37 s, avec les mêmes 63 coups choisis.
 
-Bilan des heuristiques (T-02) : aucune variante ne bat la différence de mobilité de CP1-08, qui reste l'évaluation retenue. La table de transposition (T-04) est le seul gain mesuré. Les ouvertures étant tirées au hasard, une série de 40 parties ne permet pas de conclure : seules les séries de 100 parties servent à décider.
+Bilan des heuristiques (T-02) : aucune variante ne bat la différence de mobilité de CP1-08, qui reste l'évaluation retenue. Les gains mesurés viennent tous de la recherche : table de transposition (T-04), puis, le 30 novembre, itération interrompue et accélérations (T-01, T-06). Les ouvertures étant tirées au hasard, une série de 40 parties ne permet pas de conclure : seules les séries de 100 parties servent à décider.
 
 ## Démonstration du point de contrôle 1
 
