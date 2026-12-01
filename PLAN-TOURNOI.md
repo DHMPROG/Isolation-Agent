@@ -65,6 +65,30 @@ Pistes pour mardi, par gain attendu :
 3. Les améliorations A1 à A6 sont toutes à essayer, chacune validée avant d'être gardée.
 4. Les correctifs de la revue sont commités et poussés sur `point-de-controle-2-et-tournoi`.
 
+## 8. Analyse de nos parties sur le ladder (1er décembre)
+
+Version `eb3aeeb` (build `d2d6bf83`), parties à 1000 ms par coup, ouvertures de 2 demi-coups tirées au hasard par le ladder. 23e sur 40, Elo 1965 (pic 2064), 250 victoires sur 618.
+
+**Selon l'adversaire** : 93 % de victoires contre les équipes sous 1700, 76 % entre 1700 et 2000, 25 % entre 2000 et 2300, 6 % au-dessus de 2300. Aucune différence entre rouge (130 sur 307) et noir (120 sur 308). Contre les niveaux du serveur : niveau 2, 18 sur 20 ; niveau 3, 28 sur 32 ; niveau 4, 4 sur 16 ; niveau 5, 0 sur 6. Contre les dix premières équipes : 8 victoires sur 167.
+
+**Fiabilité** : 0 coup refusé par nos règles en rejouant 210 parties du ladder ; aucun dépassement de temps (coup le plus long 888 ms pour 1000, médiane 851 ms ; les adversaires prennent environ 900 ms).
+
+**Quand on perd** (210 parties rejouées avec notre moteur, mobilité de notre pion moins celle de l'adversaire, en moyenne) :
+
+| Demi-coups | Parties perdues | Parties gagnées |
+|---|---|---|
+| 0 à 11 | +0,4 à +1,0 | +0,6 |
+| 12 à 23 | +0,8 à +1,3 | +0,3 à +0,4 |
+| 24 à 35 | -0,1 à -0,2 | +1,2 à +1,6 |
+| 36 à 47 | -0,9 à -2,0 | +2,8 à +3,5 |
+| 48 et plus | -2,8 | +3,7 |
+
+Dans les parties perdues, **nous menons à la mobilité pendant les 24 premiers demi-coups**, puis la tendance s'inverse. Les meilleures équipes acceptent d'avoir moins de déplacements tout de suite pour une meilleure position plus tard (espace, centre, zones qui leur restent). Notre évaluation, qui ne compte que les déplacements immédiats, ne voit pas ce prix.
+
+**Pas un problème de profondeur en fin de partie** : d'après le temps des coups (un client qui a trouvé une issue forcée joue vite), dans nos défaites, chaque camp voit l'issue forcée environ 7 demi-coups avant la fin, en même temps. La partie est déjà perdue avant que l'un ou l'autre ne le prouve.
+
+**Conséquence** : le gain restant est dans l'évaluation du milieu de partie (espace, territoire), pas dans la vitesse. Nos essais d'évaluation du 21 novembre étaient jugés contre notre propre IA, qui a la même faiblesse : le ladder, qui oppose des IA différentes, est le bon juge pour ce type de changement.
+
 ## 7. Reste à faire (30 novembre, 21 h)
 
 Version du tournoi : **`eb3aeeb`** (un fil), `Client-eq307.jar` à la racine. Le multithread est écarté (55 sur 100, puis 37 sur 96) et gardé sur la branche `t06-multithread`.
