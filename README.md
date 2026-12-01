@@ -269,6 +269,10 @@ Procédure standard (T-07) pour décider si une modification de l'IA est conserv
 | 2026-11-30 | Version `a39155f` : itération interrompue, table des rayons, coups killer | Version du 25 novembre (tri des coups, seuil 3) | 100 | 400 | 80 | 4,6 / 4,2 | Bilan de la soirée : nettement meilleure, aucun dépassement de temps |
 | 2026-11-30 | 15 fils (Lazy SMP), table partagée sans verrou | Un fil (`eb3aeeb`) | 100 | 400 | 55 | 4,5 / 4,5 | Pas de différence mesurable |
 | 2026-11-30 | 15 fils, chaque fil d'aide commence par un coup de racine différent | Un fil (`eb3aeeb`) | 96 | 400 | 37 | - | Moins bonne (série arrêtée à 96 parties : mémoire de la machine épuisée) ; multithread non retenu |
+| 2026-12-01 | Mobilité + territoire, calculé un demi-coup au-dessus des feuilles (T-02) | Un fil (`eb3aeeb`) | 29 | 1000 | 6 | 4,0 / 4,7 (banc) | Nettement moins bonne : série arrêtée |
+| 2026-12-01 | Mobilité + territoire, calculé deux demi-coups au-dessus des feuilles | Un fil (`eb3aeeb`) | 31 | 1000 | 10 | 4,6 / 4,7 (banc) | Nettement moins bonne : série arrêtée |
+| 2026-12-01 | Mobilité + territoire / 2, deux demi-coups au-dessus des feuilles | Un fil (`eb3aeeb`) | 40 | 1000 | 14 | 5,0 / 5,1 | Moins bonne |
+| 2026-12-01 | Mobilité + territoire / 4, deux demi-coups au-dessus des feuilles | Un fil (`eb3aeeb`) | 40 | 1000 | 10 | 5,0 / 5,1 | Moins bonne : territoire abandonné pour le tournoi |
 
 Accélérations sans changement de coup (30 novembre) : la table des rayons (T-06) et les coups killer (T-01) laissent le coup choisi identique à profondeur égale ; elles se mesurent donc au temps. Sur 63 positions de parties au hasard, approfondissement itératif jusqu'à la profondeur 5 : la table des rayons rend la recherche environ 1,6 fois plus rapide (même nombre de positions explorées), puis les coups killer font passer de 509 M à 158 M positions et de 92 s à 37 s, avec les mêmes 63 coups choisis.
 
