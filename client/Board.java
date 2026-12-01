@@ -100,6 +100,24 @@ final class Board {
     }
 
     /**
+     * Copie indépendante d'un plateau : chaque fil de la recherche (T-06) joue et annule ses coups sur sa propre copie.
+     * La table des rayons et les nombres de Zobrist ne changent jamais : ils sont partagés.
+     *
+     * @param other plateau à copier
+     */
+    Board(Board other) {
+        cols = other.cols;
+        rows = other.rows;
+        cells = other.cells.clone();
+        pawn[GameConnection.RED] = other.pawn[GameConnection.RED];
+        pawn[GameConnection.BLACK] = other.pawn[GameConnection.BLACK];
+        destroyed = other.destroyed;
+        hash = other.hash;
+        rays = other.rays;
+        keys = other.keys;
+    }
+
+    /**
      * Applique un coup : déplace le pion qui se trouve sur la case de départ, puis détruit une case.
      * Le coup n'est pas vérifié, pour rester rapide pendant la recherche.
      *
