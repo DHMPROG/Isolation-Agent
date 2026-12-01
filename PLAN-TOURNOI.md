@@ -97,3 +97,12 @@ Version du tournoi : **`eb3aeeb`** (un fil), `Client-eq307.jar` à la racine. Le
 2. Les 2 défaites contre le niveau 3 (en noir) se jouent en fin de partie : la défaite forcée n'est vue que 4 coups avant la fin. Piste pour mardi : chercher plus loin quand peu de cases restent libres (le facteur de branchement y est plus petit), ou une évaluation de fin de partie quand les pions sont séparés.
 3. Pull request de `point-de-controle-2-et-tournoi` vers `main`, relue par un membre ; tag `tournoi` et release avec le `.jar` (CONTRIBUTING, section 7).
 4. Mercredi : `.jar` vérifié sur une machine du labo (Java 17).
+
+## 9. Nuit du 1er au 2 décembre et choix du .jar remis
+
+Remise : **mercredi 2 décembre, 13 h 30**.
+
+- Territoire (T-02, branche `t02-territoire`) : moins bon dans les quatre réglages essayés (6 sur 29, 10 sur 31, 14 sur 40, 10 sur 40 contre `eb3aeeb` à 1000 ms). Abandonné.
+- Cette nuit sur le ladder : la version multithread simple (branche `t06-multithread`, commit `c8e36fd`, build `f2ccafb2`), seule variante non négative contre nous-mêmes (55 sur 100). Le ladder la juge contre une trentaine d'IA et vérifie sa tenue du temps sur une autre machine.
+- **Demain matin, règle de décision** : si `f2ccafb2` dépasse nettement l'Elo d'`eb3aeeb` (1965 sur 618 parties), sans aucun dépassement de temps, elle devient la version remise ; sinon on remet `eb3aeeb` (`Client-eq307.jar` de la racine, validé contre le serveur et sous Java 17).
+- Ensuite : fusion de la PR #44 (une approbation requise), tag `tournoi`, release avec le `.jar` choisi.
