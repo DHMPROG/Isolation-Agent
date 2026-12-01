@@ -150,15 +150,15 @@ Objectif : battre le serveur au niveau 2 (2 points), au niveau 3 (bonus de 2 poi
 
 | ID | Tâche | Dépend de | Responsable | Statut |
 |---|---|---|---|---|
-| [T-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/28) | Ordonnancement des coups pour améliorer l'élagage | CP2-02 | @SillyBiIIy | En cours |
-| [T-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/29) | Heuristiques avancées | CP1-08 | @DHMPROG | En cours |
+| [T-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/28) | Ordonnancement des coups pour améliorer l'élagage | CP2-02 | @SillyBiIIy, @DHMPROG | Terminé |
+| [T-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/29) | Heuristiques avancées | CP1-08 | @DHMPROG | Terminé |
 | [T-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/30) | Détection de partition du plateau et fin de partie exacte | CP1-08 | @DHMPROG | Terminé |
 | [T-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/31) | Table de transposition avec hachage de Zobrist | CP2-02 | @DHMPROG | Terminé |
 | [T-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/32) | Réduire le facteur de branchement | CP1-06 | @SillyBiIIy | En cours |
-| [T-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/33) | Optimisation des structures de données | CP1-10 | @PeetaBread | En cours |
+| [T-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/33) | Optimisation des structures de données | CP1-10 | @PeetaBread, @DHMPROG | Terminé |
 | [T-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/34) | Procédure de comparaison de deux versions de l'IA | CP2-08 | @DHMPROG | Terminé |
-| [T-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/35) | Battre le serveur au niveau 2 de façon fiable | T-01, T-02 | @DHMPROG, @PeetaBread, @SillyBiIIy | En cours |
-| [T-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/36) | Battre le serveur au niveau 3 (bonus) | T-08 | @DHMPROG, @PeetaBread, @SillyBiIIy | En cours |
+| [T-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/35) | Battre le serveur au niveau 2 de façon fiable | T-01, T-02 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
+| [T-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/36) | Battre le serveur au niveau 3 (bonus) | T-08 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
 | [T-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/37) | Version finale pour le tournoi | T-08 | @DHMPROG, @PeetaBread, @SillyBiIIy | En cours |
 
 ## Phase 4 - Rapport
