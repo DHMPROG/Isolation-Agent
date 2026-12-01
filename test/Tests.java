@@ -70,6 +70,7 @@ class Tests {
         group("Table de transposition (T-04)", Tests::transpositions);
         group("Coup adverse (CP2-03)", Tests::opponentMove);
         group("Coup refusé par le serveur (CP2-04)", Tests::refusedMove);
+        group("Territoire (T-02)", Tests::territory);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -705,6 +706,23 @@ class Tests {
 
         check(Client.playOpponentMove(board("G1", "F12"), "A8-A8", BLACK), "coup factice A8-A8 accepté");
         checkRejected(() -> Client.playOpponentMove(board("G1", "F12"), "bonjour", BLACK), "coup illisible refusé");
+    }
+
+    /**
+     * Territoire (T-02) : la colonne F détruite sépare le plateau en deux zones, A à E (60 cases, rouge en A1) et G à
+     * L (72 cases, noir en L12). Chaque pion atteint toute sa zone et rien de l'autre.
+     */
+    static void territory() {
+        final int RED = GameConnection.RED, BLACK = GameConnection.BLACK;
+        String[] wall = new String[12];
+        for (int r = 1; r <= 12; r++)
+            wall[r - 1] = "F" + r;
+        Board b = board("A1", "L12", wall);
+        int red = Evaluator.territory(b, RED), black = Evaluator.territory(b, BLACK);
+        check(red == -12 && black == 12, "zones séparées : différence de taille", "rouge " + red + ", noir " + black);
+        Board start = board("G1", "F12");
+        check(Evaluator.territory(start, RED) == -Evaluator.territory(start, BLACK), "même valeur, signe opposé",
+                "rouge " + Evaluator.territory(start, RED));
     }
 
     /**

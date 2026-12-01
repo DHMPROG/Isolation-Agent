@@ -59,4 +59,65 @@ final class Evaluator {
         }
         return playerMobility - opponentMobility;
     }
+
+    /** Distances (en coups) de chaque case aux deux pions, et file du parcours en largeur : réutilisées d'un appel à l'autre. */
+    private static int[] near = new int[0], far = new int[0], queue = new int[0];
+
+    /**
+     * Territoire (T-02) : nombre de cases que le pion de player atteint en moins de coups que le pion adverse, moins
+     * le nombre de cases que l'adversaire atteint le premier. Les distances sont comptées en vrais coups du jeu (de 1
+     * à 3 cases en ligne droite, sans traverser une case occupée). Quand les pions sont séparés, c'est la différence
+     * de taille de leurs zones.
+     *
+     * <p>Les parties du ladder montrent pourquoi : dans nos défaites, nous menons à la mobilité jusqu'au 24e
+     * demi-coup, puis l'adversaire, qui s'est gardé plus d'espace, prend le dessus.
+     *
+     * <p>shortcut: tableaux partagés, donc un seul fil de recherche à la fois ; à revoir si la recherche passe sur
+     * plusieurs fils.
+     *
+     * @param b      plateau
+     * @param player joueur du point de vue duquel le territoire est compté
+     * @return positif si player a plus d'espace que son adversaire
+     */
+    static int territory(Board b, int player) {
+        int n = b.cells.length;
+        if (near.length != n) {
+            near = new int[n];
+            far = new int[n];
+            queue = new int[n];
+        }
+        distances(b, b.pawn[player], near);
+        distances(b, b.pawn[1 - player], far);
+        int score = 0;
+        for (int i = 0; i < n; i++)
+            score += Integer.compare(far[i], near[i]); // +1 si player arrive le premier, -1 si c'est l'adversaire
+        return score;
+    }
+
+    /**
+     * Parcours en largeur depuis une case : nombre minimal de coups pour atteindre chaque case libre.
+     *
+     * @param b     plateau
+     * @param start case de départ (celle d'un pion)
+     * @param dist  rempli : distance en coups, {@code Integer.MAX_VALUE} si la case est inaccessible
+     */
+    private static void distances(Board b, int start, int[] dist) {
+        java.util.Arrays.fill(dist, Integer.MAX_VALUE);
+        dist[start] = 0;
+        int head = 0, tail = 0;
+        queue[tail++] = start;
+        while (head < tail) {
+            int sq = queue[head++], ray = 24 * sq;
+            for (int dir = 0; dir < 8; dir++)
+                for (int k = 0; k < 3; k++) {
+                    int to = b.rays[ray + 3 * dir + k];
+                    if (to < 0 || b.cells[to] != Board.EMPTY)
+                        break;
+                    if (dist[to] == Integer.MAX_VALUE) {
+                        dist[to] = dist[sq] + 1;
+                        queue[tail++] = to;
+                    }
+                }
+        }
+    }
 }

@@ -35,6 +35,13 @@ final class AlphaBeta {
     /** Meilleur coup de l'itération en cours dans {@link #root}, dès que son premier coup est évalué ; sinon null. */
     private static Move rootBest;
 
+    /**
+     * Territoire ({@link Evaluator#territory}) de la position où il reste un demi-coup, ajouté à l'évaluation de
+     * chacune de ses feuilles (T-02). Le territoire change peu en un coup : le calculer une fois par noeud plutôt qu'à
+     * chaque feuille le rend environ 50 fois moins coûteux.
+     */
+    private static int leafTerritory;
+
     /** Levée quand l'échéance est dépassée, pour remonter toute la récursion d'un coup (sans pile : plus rapide). */
     private static final class Timeout extends RuntimeException {
         Timeout() {
@@ -159,6 +166,8 @@ final class AlphaBeta {
         Move best = null;
         int bestScore = Integer.MIN_VALUE;
         rootBest = null;
+        if (depth == 1)
+            leafTerritory = Evaluator.territory(b, player);
         for (Move m : moves) {
             b.play(m);
             int score;
@@ -195,9 +204,11 @@ final class AlphaBeta {
         if (depth == 0) {
             int mine = MoveGenerator.mobility(b, player), theirs = MoveGenerator.mobility(b, 1 - player);
             if ((isMax ? mine : theirs) > 0)
-                return Evaluator.evaluate(b, player, mine, theirs);
+                return leafValue(b, player, mine, theirs);
         }
         List<Move> moves = MoveGenerator.moves(b, toMove);
+        if (depth == 1)
+            leafTerritory = Evaluator.territory(b, player);
         if (moves.isEmpty()) // le joueur au trait ne peut pas jouer et perd ; + depth : préférer la victoire la plus rapide
             return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
 
@@ -236,7 +247,7 @@ final class AlphaBeta {
         if (depth == 0) {
             int mine = MoveGenerator.mobility(b, player), theirs = MoveGenerator.mobility(b, 1 - player);
             if ((isMax ? mine : theirs) > 0)
-                return Evaluator.evaluate(b, player, mine, theirs);
+                return leafValue(b, player, mine, theirs);
         }
 
         // Table de transposition (T-04) : la clé distingue aussi le joueur au trait et le joueur MAX, car les
@@ -255,6 +266,8 @@ final class AlphaBeta {
         List<Move> moves = MoveGenerator.moves(b, toMove);
         if (moves.isEmpty())
             return isMax ? -Evaluator.WIN - depth : Evaluator.WIN + depth;
+        if (depth == 1)
+            leafTerritory = Evaluator.territory(b, player);
 
         // Le tri coûte une évaluation par coup : il ne se rentabilise que s'il reste assez de profondeur sous le noeud
         if (depth >= 3)
@@ -302,6 +315,21 @@ final class AlphaBeta {
         tableFlag[slot] = best <= alpha0 ? UPPER : best >= beta0 ? LOWER : EXACT;
         tableMove[slot] = packed(bestMove, b);
         return best;
+    }
+
+    /**
+     * Valeur d'une feuille : la différence de mobilité, plus le territoire du noeud parent ({@link #leafTerritory}),
+     * sauf pour une position gagnée ou perdue, qui garde sa valeur extrême.
+     *
+     * @param b                plateau de la feuille
+     * @param player           joueur MAX
+     * @param playerMobility   mobilité de player
+     * @param opponentMobility mobilité de son adversaire
+     * @return la valeur de la feuille du point de vue de player
+     */
+    private static int leafValue(Board b, int player, int playerMobility, int opponentMobility) {
+        int v = Evaluator.evaluate(b, player, playerMobility, opponentMobility);
+        return Math.abs(v) >= Evaluator.WIN ? v : v + leafTerritory;
     }
 
     /** Nombre d'entrées de la table de transposition (une puissance de 2) : environ 18 Mo. */
