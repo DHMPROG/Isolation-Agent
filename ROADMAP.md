@@ -140,9 +140,9 @@ Objectif : le programme est testé en rouge et en noir, respecte le temps allou�
 | [CP2-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/22) | Gestion des messages 4 (coup invalide) et 5 (fin de partie) | CP1-11 | @PeetaBread | Terminé |
 | [CP2-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/23) | Enchaîner plusieurs parties sans redémarrer le client | CP1-11 | @DHMPROG | Terminé |
 | [CP2-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/24) | Tests complets comme joueur rouge et comme joueur noir | CP2-02, CP2-05 | @DHMPROG | Terminé |
-| [CP2-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/25) | Générer Client-eq307.jar et le valider sur une machine du laboratoire | CP1-11 | - | À faire |
+| [CP2-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/25) | Générer Client-eq307.jar et le valider sur une machine du laboratoire | CP1-11 | @DHMPROG | Terminé |
 | [CP2-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/26) | Tests en mode batch contre le serveur niveau 1 | CP2-06 | @DHMPROG | Terminé |
-| [CP2-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/27) | Préparer la démonstration du point de contrôle 2 | CP2-07, CP2-08 | - | À faire |
+| [CP2-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/27) | Préparer la démonstration du point de contrôle 2 | CP2-07, CP2-08 | @DHMPROG | Terminé |
 
 ## Phase 3 - Performance et tournoi
 
@@ -154,12 +154,12 @@ Objectif : battre le serveur au niveau 2 (2 points), au niveau 3 (bonus de 2 poi
 | [T-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/29) | Heuristiques avancées | CP1-08 | @DHMPROG | Terminé |
 | [T-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/30) | Détection de partition du plateau et fin de partie exacte | CP1-08 | @DHMPROG | Terminé |
 | [T-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/31) | Table de transposition avec hachage de Zobrist | CP2-02 | @DHMPROG | Terminé |
-| [T-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/32) | Réduire le facteur de branchement | CP1-06 | @SillyBiIIy | En cours |
+| [T-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/32) | Réduire le facteur de branchement | CP1-06 | @SillyBiIIy | Terminé |
 | [T-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/33) | Optimisation des structures de données | CP1-10 | @PeetaBread, @DHMPROG | Terminé |
 | [T-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/34) | Procédure de comparaison de deux versions de l'IA | CP2-08 | @DHMPROG | Terminé |
 | [T-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/35) | Battre le serveur au niveau 2 de façon fiable | T-01, T-02 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
 | [T-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/36) | Battre le serveur au niveau 3 (bonus) | T-08 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
-| [T-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/37) | Version finale pour le tournoi | T-08 | @DHMPROG, @PeetaBread, @SillyBiIIy | En cours |
+| [T-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/37) | Version finale pour le tournoi | T-08 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
 
 ## Phase 4 - Rapport
 
