@@ -106,3 +106,21 @@ Remise : **mercredi 2 décembre, 13 h 30**.
 - Cette nuit sur le ladder : la version multithread simple (branche `t06-multithread`, commit `c8e36fd`, build `f2ccafb2`), seule variante non négative contre nous-mêmes (55 sur 100). Le ladder la juge contre une trentaine d'IA et vérifie sa tenue du temps sur une autre machine.
 - **Demain matin, règle de décision** : si `f2ccafb2` dépasse nettement l'Elo d'`eb3aeeb` (1965 sur 618 parties), sans aucun dépassement de temps, elle devient la version remise ; sinon on remet `eb3aeeb` (`Client-eq307.jar` de la racine, validé contre le serveur et sous Java 17).
 - Ensuite : fusion de la PR #44 (une approbation requise), tag `tournoi`, release avec le `.jar` choisi.
+
+### Résultat (2 décembre, 10 h 30)
+
+| | `eb3aeeb` (build `d2d6bf83`) | multithread (build `f2ccafb2`) |
+|---|---|---|
+| Parties sur le ladder (1000 ms) | 655, 264 victoires | 595, 240 victoires |
+| Elo à la fin | 1965 (23e) | 2060 (21e) |
+| Performance contre les mêmes notes d'adversaires | 1974 (plus ou moins 14) | 2030 (plus ou moins 15) |
+| Adversaires sous 1700 / 1700 à 2000 / 2000 à 2300 / au-dessus | 93 % / 73 % / 24 % / 4 % | 97 % / 81 % / 34 % / 6 % |
+| Rouge / noir | 136 sur 327 / 128 sur 328 | 130 sur 297 / 110 sur 298 |
+| Dépassements de temps de notre part | 0 | 0 (les 7 de la nuit sont ceux d'eq116) |
+| Coup le plus long | 888 ms | 888 ms |
+
+- L'écart de 95 points d'Elo est surtout un effet de la nuit : les niveaux 2, 3 et 4 du serveur, qui ne changent pas, y ont pris 17 à 35 points. Corrigé de cette dérive, le gain est de 20 à 40 points, à peine plus que l'incertitude (environ 20 points).
+- Le ladder a joué `f2ccafb2` avec `multithread: false` : la recherche n'y a sans doute eu qu'un coeur, donc un seul fil (`availableProcessors() - 1`, au moins 1). Le gain des fils sur les i7 vPro du labo n'est mesuré nulle part, sinon par les 55 victoires sur 100 de l'arbitre.
+- Tournoi du ladder de ce matin (5 s par coup, 32 équipes, `f2ccafb2`) : 13e. Victoires contre eq100 (2-1) et eq400 (2-0), défaites contre eq200 (2-0) et eq407 (2-0). Coup le plus long 4520 ms pour 5000.
+
+**Décision : pas de gain net, on remet `eb3aeeb`** (`Client-eq307.jar` de la racine, empreinte `d2d6bf83`), la seule version validée contre le serveur à 5 s dans les deux couleurs et sous Java 17. La version multithread reste sur la branche `t06-multithread`.
