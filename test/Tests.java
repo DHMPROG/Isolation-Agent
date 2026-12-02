@@ -66,6 +66,10 @@ class Tests {
             sameAsMinimax();
         });
         group("Affichage du plateau (CP1-12)", Tests::boardDisplay);
+        group("Temps et approfondissement itératif (CP2-01, CP2-02)", Tests::timedSearch);
+        group("Table de transposition (T-04)", Tests::transpositions);
+        group("Coup adverse (CP2-03)", Tests::opponentMove);
+        group("Coup refusé par le serveur (CP2-04)", Tests::refusedMove);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
         System.out.println(failures == 0
@@ -412,7 +416,7 @@ class Tests {
         Random rnd = new Random(2026);
         int games = 300, positions = 0, totalMoves = 0, maxMoves = 0, plies = 0, maxDestroyed = 0;
         String illegal = null;
-        boolean duplicates = false, undoOk = true;
+        boolean duplicates = false, undoOk = true, mobilityOk = true;
 
         for (int game = 0; game < games; game++) {
             Board b = board("G1", "F12");
@@ -436,6 +440,8 @@ class Tests {
                         illegal = m.notation(b) + " (partie " + game + ", " + b.destroyed + " cases détruites)";
                 }
                 duplicates |= new HashSet<>(moves).size() != moves.size();
+                for (int p : new int[] {GameConnection.RED, GameConnection.BLACK})
+                    mobilityOk &= MoveGenerator.mobility(b, p) == MoveGenerator.destinations(b, p).length;
 
                 Move m = moves.get(rnd.nextInt(moves.size()));
                 b.play(m);
@@ -453,6 +459,7 @@ class Tests {
         check(illegal == null, "chaque coup généré respecte les règles",
                 illegal == null ? totalMoves + " coups vérifiés dans " + positions + " positions" : "coup illégal " + illegal);
         check(!duplicates, "aucun coup en double");
+        check(mobilityOk, "mobility égale au nombre de cases d'arrivée, pour les deux joueurs", positions + " positions");
         check(undoOk, "undo ramène au plateau initial", games + " parties");
         check(maxDestroyed >= 20, "la phase 3 est atteinte", "jusqu'à " + maxDestroyed + " cases détruites");
         if (debug)
@@ -483,6 +490,21 @@ class Tests {
         evalBlack = Evaluator.evaluate(b, BLACK);
         check(evalRed == -15 && evalBlack == 15, "mobilité du joueur moins celle de l'adversaire",
                 "rouge " + evalRed + ", noir " + evalBlack);
+
+        // Noir en A1 bloqué par A2, B1 et le pion rouge en B2 : le rouge doit bouger et lui libère B2. En phase 1, il
+        // ne peut détruire qu'à distance 3 de A1, donc aucun coup rouge ne bloque vraiment le noir.
+        b = board("B2", "A1", "A2", "B1");
+        boolean blocks = false;
+        for (Move m : MoveGenerator.moves(b, RED)) {
+            b.play(m);
+            blocks |= MoveGenerator.moves(b, BLACK).isEmpty();
+            b.undo(m);
+        }
+        evalRed = Evaluator.evaluate(b, RED);
+        evalBlack = Evaluator.evaluate(b, BLACK);
+        check(!blocks && evalRed > 0 && evalRed < Evaluator.WIN && evalBlack == -evalRed,
+                "pion bloqué par le pion adverse : pas encore perdu", "rouge " + evalRed + ", noir " + evalBlack
+                        + (blocks ? ", un coup rouge bloque le noir" : ""));
     }
 
     /** Recherche du meilleur coup : {@link AlphaBeta#bestMoveMinimax} ou {@link AlphaBeta#bestMove}. */
@@ -532,12 +554,8 @@ class Tests {
 
         // Tout est détruit sauf 6 cases. Rouge (D2) doit aller en C1 ; s'il détruit B1 ou B2, le noir (A1) bloque
         // ou détruit sa dernière sortie au coup suivant. La profondeur 1 tombe dans le piège, la profondeur 2 l'évite.
-        List<String> trap = new ArrayList<>();
-        for (int sq = 0; sq < 144; sq++)
-            if (!List.of("A1", "A3", "B1", "B2", "C1", "D2").contains(name(sq)))
-                trap.add(name(sq));
-        for (int depth = 2; depth <= 3; depth++) {
-            b = board("D2", "A1", trap.toArray(new String[0]));
+        for (int depth = 2; depth <= 4; depth++) { // à 4, le tri des coups (T-01) tourne sous la racine
+            b = trapBoard();
             best = s.best(b, RED, depth);
             check(best != null && best.notation(b).equals("D2-C1-A3"), "profondeur " + depth
                     + " : évite le coup après lequel l'adversaire l'isole", best == null ? "null" : best.notation(b));
@@ -546,6 +564,173 @@ class Tests {
         check(s.best(board("A1", "L12", "A2", "B1", "B2"), RED, 2) == null, "rouge isolé : aucun coup");
         check(s.best(board("L12", "A1", "A2", "B1", "B2"), BLACK, 2) == null, "noir isolé : aucun coup");
         checkRejected(() -> s.best(board("G1", "F12"), RED, 0), "profondeur 0 refusée");
+    }
+
+    /**
+     * Position piège : tout est détruit sauf 6 cases, rouge en D2 et noir en A1. Le seul bon coup est D2-C1-A3.
+     *
+     * @return le plateau, avec le rouge au trait
+     */
+    static Board trapBoard() {
+        List<String> trap = new ArrayList<>();
+        for (int sq = 0; sq < 144; sq++)
+            if (!List.of("A1", "A3", "B1", "B2", "C1", "D2").contains(name(sq)))
+                trap.add(name(sq));
+        return board("D2", "A1", trap.toArray(new String[0]));
+    }
+
+    /**
+     * Approfondissement itératif borné par le temps (CP2-01, CP2-02) : un coup valide est toujours rendu, dans le
+     * temps permis, sans abîmer le plateau ; la recherche s'arrête d'elle-même quand l'issue est certaine.
+     */
+    static void timedSearch() {
+        final int RED = GameConnection.RED;
+        long t5000 = Client.searchTime(5000), t1000 = Client.searchTime(1000), t100 = Client.searchTime(100);
+        check(t5000 == 4_500_000_000L && t1000 == 850_000_000L && t100 == 20_000_000L,
+                "temps de recherche : réserve de 10 %, d'au moins 150 ms, et 20 ms au minimum",
+                "5000 ms -> " + t5000 / 1_000_000 + " ms, 1000 -> " + t1000 / 1_000_000 + ", 100 -> " + t100 / 1_000_000);
+
+        Board b = board("G1", "F12");
+        int[] initial = b.cells.clone();
+        List<Move> legal = MoveGenerator.moves(b, RED);
+
+        Move m = AlphaBeta.bestMoveUntil(b, RED, System.nanoTime() - 1);
+        check(legal.contains(m), "échéance déjà passée : un coup valide quand même",
+                (m == null ? "null" : m.notation(b)) + ", profondeur " + AlphaBeta.depthReached);
+
+        for (int ms : new int[] {50, 300, 1000}) {
+            long start = System.nanoTime();
+            m = AlphaBeta.bestMoveUntil(b, RED, start + ms * 1_000_000L);
+            long took = (System.nanoTime() - start) / 1_000_000;
+            check(legal.contains(m) && took <= ms + 30 && AlphaBeta.depthReached >= 1, ms + " ms permis : coup valide"
+                    + " rendu à temps", took + " ms, profondeur " + AlphaBeta.depthReached + ", " + AlphaBeta.nodes
+                    + " noeuds");
+            check(Arrays.equals(b.cells, initial) && b.destroyed == 0 && b.pawn[RED] == sq("G1"),
+                    ms + " ms permis : plateau intact après l'interruption");
+        }
+
+        b = board("D9", "A12", "A11", "B12");
+        long start = System.nanoTime();
+        m = AlphaBeta.bestMoveUntil(b, RED, start + 3_000_000_000L);
+        long took = (System.nanoTime() - start) / 1_000_000;
+        check(m != null && m.to() == sq("B11") && took < 1000, "victoire en un coup : trouvée sans attendre les 3 s",
+                (m == null ? "null" : m.notation(b)) + " en " + took + " ms, profondeur " + AlphaBeta.depthReached);
+
+        b = trapBoard();
+        start = System.nanoTime();
+        m = AlphaBeta.bestMoveUntil(b, RED, start + 3_000_000_000L);
+        took = (System.nanoTime() - start) / 1_000_000;
+        check(m != null && m.notation(b).equals("D2-C1-A3") && took < 1000, "fin de partie : piège évité, recherche "
+                + "arrêtée quand toutes les cases libres sont jouées", (m == null ? "null" : m.notation(b)) + " en "
+                + took + " ms, profondeur " + AlphaBeta.depthReached);
+    }
+
+    /**
+     * Table de transposition (T-04) : la clé de Zobrist mise à jour par play et undo est celle qu'on obtient en
+     * relisant le plateau, et une fin de partie relue dans la table garde sa valeur. Que la table ne change pas le
+     * coup choisi à profondeur égale est vérifié par le groupe CP1-10 : alpha-bêta, avec la table, choisit le même
+     * coup que Minimax, qui n'en a pas.
+     */
+    static void transpositions() {
+        Random rnd = new Random(2026);
+        boolean same = true, restored = true;
+        Set<Long> hashes = new HashSet<>();
+        Set<String> distinct = new HashSet<>(); // deux parties peuvent passer par la même position
+        int positions = 0;
+        for (int game = 0; game < 20; game++) {
+            Board b = board("G1", "F12");
+            long initial = b.hash;
+            Deque<Move> played = new ArrayDeque<>();
+            for (int player = GameConnection.RED; ; player = 1 - player) {
+                List<Move> moves = MoveGenerator.moves(b, player);
+                if (moves.isEmpty())
+                    break;
+                Move m = moves.get(rnd.nextInt(moves.size()));
+                b.play(m);
+                played.push(m);
+                same &= b.hash == new Board(12, 12, Arrays.toString(b.cells).replaceAll("[\\[\\],]", "")).hash;
+                hashes.add(b.hash);
+                distinct.add(Arrays.toString(b.cells));
+                positions++;
+            }
+            while (!played.isEmpty())
+                b.undo(played.pop());
+            restored &= b.hash == initial;
+        }
+        pendingBoard = null;
+        check(same, "clé mise à jour par play identique à celle du plateau relu", positions + " positions");
+        check(restored, "undo rend la clé initiale", "20 parties");
+        check(hashes.size() == distinct.size(), "positions différentes, clés différentes",
+                distinct.size() + " positions distinctes, " + hashes.size() + " clés distinctes");
+
+        // La même fin de partie cherchée deux fois : la deuxième recherche relit, avec moins de profondeur restante,
+        // des valeurs de fin de partie rangées par la première, ce qui exerce leur conversion (toTable, fromTable)
+        Board b = trapBoard();
+        AlphaBeta.bestMove(b, GameConnection.RED, 1); // une recherche à profondeur fixe vide la table
+        Move first = AlphaBeta.bestMoveUntil(b, GameConnection.RED, System.nanoTime() + 3_000_000_000L);
+        int firstValue = AlphaBeta.value, firstDepth = AlphaBeta.depthReached;
+        Move again = AlphaBeta.bestMoveUntil(b, GameConnection.RED, System.nanoTime() + 3_000_000_000L);
+        check(first != null && first.equals(again) && AlphaBeta.value == firstValue
+                        && Math.abs(firstValue) >= Evaluator.WIN, // issue décidée : valeur de fin de partie
+                "fin de partie cherchée deux fois avec la table : même coup, même valeur", (first == null ? "null"
+                        : first.notation(b)) + " valeur " + firstValue + " profondeur "
+                        + firstDepth + ", puis " + (again == null ? "null" : again.notation(b)) + " valeur "
+                        + AlphaBeta.value + " profondeur " + AlphaBeta.depthReached);
+    }
+
+    /**
+     * Vérification du coup adverse (CP2-03) : un coup légal est accepté et appliqué ; un coup illégal est détecté
+     * sans planter, appliqué seulement s'il déplace le pion adverse (le serveur fait foi) ; un coup illisible est
+     * refusé avec IllegalArgumentException, que le client attrape.
+     */
+    static void opponentMove() {
+        final int BLACK = GameConnection.BLACK;
+        Board b = board("G1", "F12");
+        boolean ok = Client.playOpponentMove(b, "F12 - F11 - G4", BLACK);
+        check(ok && b.pawn[BLACK] == sq("F11") && b.cells[sq("G4")] == Board.DESTROYED,
+                "coup légal accepté et appliqué", "noir en " + name(b.pawn[BLACK]));
+
+        // Phase 1 : il faut détruire à distance 3 du pion rouge (G1), G2 est à distance 1
+        b = board("G1", "F12");
+        ok = Client.playOpponentMove(b, "F12 - F11 - G2", BLACK);
+        check(!ok && b.pawn[BLACK] == sq("F11") && b.cells[sq("G2")] == Board.DESTROYED,
+                "destruction illégale détectée, coup appliqué comme le serveur l'a fait",
+                "noir en " + name(b.pawn[BLACK]));
+
+        b = board("G1", "F12");
+        int[] initial = b.cells.clone();
+        ok = Client.playOpponentMove(b, "A1 - A2 - A3", BLACK);
+        check(!ok && Arrays.equals(b.cells, initial) && b.pawn[BLACK] == sq("F12"),
+                "coup qui ne part pas du pion adverse détecté, plateau inchangé");
+
+        check(Client.playOpponentMove(board("G1", "F12"), "A8-A8", BLACK), "coup factice A8-A8 accepté");
+        checkRejected(() -> Client.playOpponentMove(board("G1", "F12"), "bonjour", BLACK), "coup illisible refusé");
+    }
+
+    /**
+     * Reprise après un message 4 (CP2-04) : le coup refusé est annulé, et les coups de remplacement successifs ne
+     * redonnent jamais un coup déjà refusé.
+     */
+    static void refusedMove() {
+        final int RED = GameConnection.RED;
+        Board b = board("G1", "F12");
+        int[] initial = b.cells.clone();
+        Client.refused.clear();
+        Client.lastMove = MoveGenerator.moves(b, RED).get(0);
+        b.play(Client.lastMove);
+        Set<Move> seen = new HashSet<>(Set.of(Client.lastMove));
+        boolean fresh = true;
+        for (int i = 0; i < 3; i++) {
+            Move next = Client.replacement(b, RED);
+            fresh &= next != null && seen.add(next) && Arrays.equals(b.cells, initial) && b.pawn[RED] == sq("G1");
+            if (next == null)
+                break;
+            Client.lastMove = next;
+            b.play(next);
+        }
+        check(fresh, "plateau remis en arrière, jamais un coup déjà refusé", Client.refused.size() + " refus");
+        Client.refused.clear();
+        Client.lastMove = null;
     }
 
     /**

@@ -114,12 +114,19 @@ Un coup est composé de trois cases : départ, arrivée, case détruite. Le serv
 
 L'énoncé indique que le rouge reçoit le coup factice `3 A8-A8` avant son premier coup. Le serveur actuel (protocole 2) ne l'envoie pas : le rouge doit jouer dès la réception du message `1`, comme le fait `Client.java`. `Move.parse` reconnaît tout de même `A8-A8` (il retourne `null`) au cas où une autre version du serveur l'enverrait.
 
+Comportement du client sur les cas particuliers :
+
+- **Coup adverse invalide (CP2-03)** : chaque coup reçu dans le message 3 est comparé aux coups valides de l'adversaire (`Client.playOpponentMove`). Un coup invalide est signalé à la console (« Coup adverse invalide selon nos règles »). Comme le serveur est l'arbitre et l'a accepté, il est quand même appliqué s'il déplace bien le pion adverse, pour que notre plateau reste celui du serveur.
+- **Coup refusé, message 4 (CP2-04)** : le client annule son coup sur le plateau et envoie aussitôt un autre coup valide, jamais un coup déjà refusé (`Client.replacement`, testé dans le groupe CP2-04).
+- **Fin de partie, message 5** : le résultat (`WIN`, `LOSS`, `DRAW` ou `TIMEOUT`) est affiché, puis le client attend la partie suivante sur la même connexion.
+- **Message illisible ou inattendu** : il est ignoré (« Message ignoré ») et n'arrête jamais le client ; au pire la partie en cours est perdue.
+
 ## Structure du dépôt
 
-- `client/Client.java` : point d'entrée (`main`). Suit la partie sur un `Board`, joue les coups choisis par `AlphaBeta` et affiche après chacun de ses coups le temps de recherche, le nombre de positions explorées (`AlphaBeta.nodes`) et le plateau (`Board.toString`).
+- `client/Client.java` : point d'entrée (`main`). Suit la partie sur un `Board`, joue les coups choisis par `AlphaBeta` dans le temps permis par le serveur et affiche après chacun de ses coups le temps écoulé depuis la demande du serveur, la profondeur atteinte (`AlphaBeta.depthReached`), le nombre de positions explorées (`AlphaBeta.nodes`) et le plateau (`Board.toString`).
 - `client/GameConnection.java` : gestion du protocole réseau, fournie par le cours. Ne devrait pas avoir à être modifiée.
 - `client/Board.java`, `Move.java`, `MoveGenerator.java`, `Evaluator.java`, `AlphaBeta.java` : moteur de jeu et IA.
-- `test/Tests.java` : tests du moteur de jeu ; `test/Demo.java` : démonstration en direct contre le serveur.
+- `test/Tests.java` : tests du moteur de jeu ; `test/Demo.java` : démonstration en direct contre le serveur ; `test/Arena.java` : arbitre local qui fait jouer deux versions du client l'une contre l'autre.
 - `Build.java` : commandes du projet (tests, génération du `.jar`, lancement du client).
 - `isolation.pdf` : énoncé du laboratoire.
 - `ROADMAP.md` : tâches par point de contrôle, responsables et journal des contributions.
@@ -156,6 +163,7 @@ Depuis la racine du dépôt, avec un JDK 17 ou plus récent (aucun autre outil �
 | `java Build.java run [hote] [port]` | Génère `Client-eq307.jar` puis lance le client |
 | `java Build.java demo [pause en ms]` | Fait jouer deux joueurs au hasard contre le serveur, pour suivre les coups en direct |
 | `java Build.java demo [pause en ms] --solo` | Un seul joueur au hasard, contre un humain ou l'ordinateur du serveur |
+| `java Build.java arena A.jar B.jar [parties] [ms par coup]` | Fait jouer deux versions du client l'une contre l'autre, sans le serveur (voir [Comparer deux versions de l'IA](#comparer-deux-versions-de-lia)) |
 
 `Build.java` joue le rôle des scripts d'un `package.json`. Il appelle `javac` et `jar` directement depuis le JDK, donc la commande `jar` n'a pas besoin d'être dans le `PATH` (elle n'y est souvent pas sous Windows). Chaque commande se termine avec le code 1 en cas d'échec.
 
@@ -167,7 +175,7 @@ Les fichiers `.class` et `.jar` ne sont pas versionnés. Le `.jar` remis pour un
 
 ## Tests
 
-Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12). Le groupe CP1-10 vérifie aussi qu'alpha-bêta choisit le même coup que Minimax à profondeur égale en explorant moins de positions, sur des positions de parties aléatoires.
+Les tests du moteur de jeu et de l'IA sont dans `test/Tests.java` et n'utilisent aucune bibliothèque externe. Ils sont regroupés par tâche de la feuille de route (CP1-01 à CP1-12, CP2-01 à CP2-04, T-04). Le groupe CP1-10 vérifie aussi qu'alpha-bêta, avec sa table de transposition, choisit le même coup que Minimax à profondeur égale en explorant moins de positions, sur des positions de parties aléatoires. Le groupe CP2-01 vérifie qu'un coup valide est rendu dans le temps permis, même très court, sans abîmer le plateau.
 
 - `java Build.java test` affiche seulement les vérifications en échec, avec leur groupe, le résultat attendu et le résultat obtenu, puis un bilan (nombre de vérifications et durée). La commande se termine avec le code 1 s'il y a au moins un échec.
 - `java Build.java test --debug` affiche en plus chaque vérification réussie avec ce que le moteur a produit (par exemple la liste des cases d'arrivée), le bilan et la durée de chaque groupe, et des statistiques sur les parties aléatoires, dont le nombre moyen de coups possibles par position (facteur de branchement de la recherche).
@@ -207,6 +215,64 @@ Le serveur fourni par le cours plante parfois (erreur dans `Qt6Core.dll`) quand 
 La pause est limitée à la moitié du temps par coup du serveur, pour ne jamais perdre au temps. `test/Demo.java` suit le même déroulement que `Client` (lecture du plateau, application du coup adverse puis du sien, parties enchaînées sans redémarrer), mais avec des coups au hasard au lieu de `AlphaBeta.bestMove`.
 
 Pour évaluer une modification de l'IA, utiliser le mode batch : régler le nombre de parties avant de démarrer. Le serveur enchaîne les parties et affiche le nombre de victoires de chaque couleur et de parties nulles. Une seule partie ne permet pas de conclure, il faut comparer sur un nombre suffisant de parties, en jouant les deux couleurs.
+
+## Fonctionnement de l'IA
+
+À chaque demande de coup (message 3, ou message 1 pour le premier coup des rouges), `Client` appelle `AlphaBeta.bestMoveUntil` avec une échéance : le temps reçu dans le message 0, moins une réserve de 10 % (au moins 150 ms) pour l'envoi du coup et les écarts d'horloge. À 5 s par coup, la recherche dure donc 4,5 s.
+
+| Technique | Tâche | Où | Effet mesuré |
+|---|---|---|---|
+| Minimax avec élagage alpha-bêta | CP1-09, CP1-10 | `AlphaBeta.alphaBeta` | Même coup que Minimax, environ 29 % de ses positions |
+| Approfondissement itératif borné par le temps | CP2-01, CP2-02 | `AlphaBeta.bestMoveUntil` | Profondeur 1, 2, 3, ... jusqu'à l'échéance ; toujours un coup valide |
+| Table de transposition (clé de Zobrist) | T-04 | `tableKey` et tableaux voisins | 68 victoires sur 120 contre la version sans table |
+| Tri des coups par évaluation, quand il reste au moins 3 demi-coups | T-01 | `orderMoves` | 3 fois moins de positions à profondeur fixe |
+| Meilleur coup de l'itération interrompue | T-01 | `AlphaBeta.rootBest` | 63 victoires sur 100 |
+| Coups killer | T-01 | `AlphaBeta.killer` | Profondeur 5 atteinte avec 3 fois moins de positions, mêmes coups |
+| Table des rayons, mobilité sans tableau, deux mobilités par feuille | T-06 | `Board.rays`, `MoveGenerator.mobility` | Recherche environ 2 fois plus rapide, mêmes coups |
+
+L'évaluation (`Evaluator`) est la différence de mobilité : nombre de cases d'arrivée du joueur moins celles de l'adversaire, et `WIN` ou `-WIN` quand un pion est bloqué. Les variantes plus riches essayées (voir le tableau ci-dessous) ont toutes fait moins bien : à temps égal, chercher un demi-coup plus loin vaut plus qu'une évaluation plus fine.
+
+Bilan au 30 novembre, version `eb3aeeb` (ou `a39155f`, mêmes coups, plus lente) : 80 victoires sur 100 contre la version du 25 novembre, et contre le serveur à 5 s par coup, 10 victoires sur 10 au niveau 2 et 8 sur 10 au niveau 3 (5 sur 5 en rouge, 3 sur 5 en noir), sans dépassement de temps. Sur le ladder du cours (https://log200.thevhome.com/, parties à 1000 ms contre les autres équipes), cette version est 23e sur 39 avec un Elo de 1968 après 614 parties, contre 1686 pour la version du 25 novembre.
+
+Recherche sur plusieurs fils (« Lazy SMP », T-06) : essayée le 30 novembre et **non retenue**. Une recherche par processeur logique moins un (15 sur notre machine), chacune avec sa copie du plateau, toutes partageant une table de transposition sans verrou. À 1 s par coup, les 15 fils explorent 4 fois plus de positions, mais finissent presque la même profondeur (4,78 contre 4,73) : ils refont surtout le même travail. Faire commencer chaque fil par un coup de racine différent fait monter la profondeur à 4,94, mais cette version perd contre la version à un fil (37 parties sur 96, machine à court de mémoire pendant la série). Le code est gardé sur la branche `t06-multithread`.
+
+## Comparer deux versions de l'IA
+
+Procédure standard (T-07) pour décider si une modification de l'IA est conservée. Elle utilise `test/Arena.java`, un arbitre local qui parle le même protocole que le serveur : il lance les deux `.jar` avec `java -jar`, comme lors de la correction, et leur fait jouer toutes les parties sur la même connexion.
+
+1. Générer le `.jar` de la version de référence (par exemple `main`) et le copier sous un autre nom à la racine, par exemple `ref.jar` (les `.jar` sont ignorés par Git). Faire de même pour la nouvelle version, par exemple `nouveau.jar`.
+2. `java Build.java arena nouveau.jar ref.jar 100 400` : 100 parties à 400 ms par coup, environ 25 minutes. Les parties 2k et 2k+1 partent de la même ouverture, la nouvelle version jouant les rouges dans l'une et les noirs dans l'autre. La première paire part de la position de l'énoncé, les suivantes y ajoutent deux demi-coups au hasard (graine fixe : la même série d'ouvertures à chaque comparaison).
+3. Lire le bilan : victoires de chaque version (en rouge et en noir), coup le plus long, dépassements de temps, coups refusés et profondeur moyenne atteinte. La console de chaque client est dans `build/arena/`.
+4. Règle de décision sur 100 parties : la nouvelle version est meilleure si elle gagne au moins 60 parties. Entre 41 et 59, la différence n'est pas mesurable : l'écart type d'un score de 50 % sur 100 parties est de 5 parties, et 60 en représente deux.
+5. Avant de garder la version, la confirmer à 5000 ms par coup (le temps du tournoi) sur une vingtaine de parties, puis contre le serveur en mode batch (niveaux 2 et 3, dans les deux couleurs).
+6. Ajouter une ligne au tableau ci-dessous.
+
+| Date | Version A | Version B | Parties | ms par coup | Victoires de A | Profondeur moyenne A / B | Conclusion |
+|---|---|---|---|---|---|---|---|
+| 2026-11-21 | Approfondissement itératif (CP2-02) | La même | 20 | 1000 | 9 | 4,2 / 4,2 | Aucun dépassement de temps, coup le plus long 862 ms |
+| 2026-11-21 | Table de transposition (T-04) | Sans table (CP2-02) | 20 | 500 | 9 | 4,2 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | Table de transposition (T-04) | Sans table (CP2-02) | 100 | 400 | 59 | 4,0 / 3,7 | Conservée : 68 victoires sur 120 avec la ligne précédente |
+| 2026-11-21 | Partition (T-03) | Sans partition (T-04) | 40 | 300 | 17 | 3,6 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | Partition (T-03) | Sans partition (T-04) | 100 | 400 | 43 | 3,7 / 4,0 | Moins bonne |
+| 2026-11-21 | Partition vérifiée après 30 cases détruites | Sans partition (T-04) | 100 | 400 | 43 | 3,9 / 4,1 | Moins bonne : partition retirée (103 victoires sur 240 en tout) |
+| 2026-11-21 | Mobilité moins 2 fois celle de l'adversaire | Partition (T-03) | 40 | 300 | 19 | 3,5 / 3,6 | Pas de différence mesurable |
+| 2026-11-21 | Mobilité moins 2 fois celle de l'adversaire | Partition (T-03) | 100 | 400 | 48 | 3,7 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | 2 fois la mobilité moins celle de l'adversaire | Partition (T-03) | 40 | 300 | 19 | 3,6 / 3,6 | Pas de différence mesurable |
+| 2026-11-21 | Mobilité + 2 fois les cases voisines libres | Partition (T-03) | 100 | 400 | 30 | 3,7 / 3,7 | Nettement moins bonne |
+| 2026-11-21 | Mobilité + centralité | Partition (T-03) | 100 | 400 | 46 | 3,8 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | Mobilité + cases libres du carré 5 x 5 autour du pion | Partition (T-03) | 100 | 400 | 46 | 3,7 / 3,8 | Pas de différence mesurable |
+| 2026-11-21 | Mobilité pondérée par la distance (1, 2, 3) | Sans partition (T-04) | 100 | 400 | 44 | 3,9 / 4,1 | Pas de différence mesurable |
+| 2026-11-30 | Tri des coups, seuil 3 (T-01) | Sans tri (`3ad1cc4`) | 100 | 400 | 55 | 4,2 / 4,1 | Pas de différence mesurable ; gardé, car il divise par 3 les positions explorées à profondeur fixe. Un dépassement de temps (557 ms), pendant que la machine faisait tourner une douzaine de JVM |
+| 2026-11-30 | Tri des coups, seuil 2 | Seuil 3 (T-01) | 100 | 400 | 50 | 4,3 / 4,2 | Pas de différence mesurable : seuil 3 gardé |
+| 2026-11-30 | Meilleur coup de l'itération interrompue gardé (T-01) | Seuil 3 (T-01) | 100 | 400 | 63 | 4,2 / 4,2 | Conservé. Un dépassement de temps (516 ms), pendant que la machine faisait tourner une douzaine de JVM |
+| 2026-11-30 | Réduction des coups tardifs (LMR) : au-delà du 4e coup trié, un demi-coup de moins | Itération interrompue, table des rayons, coups killer | 24 | 400 | 5 | - | Nettement moins bonne : série arrêtée, LMR abandonnée |
+| 2026-11-30 | Version `a39155f` : itération interrompue, table des rayons, coups killer | Version du 25 novembre (tri des coups, seuil 3) | 100 | 400 | 80 | 4,6 / 4,2 | Bilan de la soirée : nettement meilleure, aucun dépassement de temps |
+| 2026-11-30 | 15 fils (Lazy SMP), table partagée sans verrou | Un fil (`eb3aeeb`) | 100 | 400 | 55 | 4,5 / 4,5 | Pas de différence mesurable |
+| 2026-11-30 | 15 fils, chaque fil d'aide commence par un coup de racine différent | Un fil (`eb3aeeb`) | 96 | 400 | 37 | - | Moins bonne (série arrêtée à 96 parties : mémoire de la machine épuisée) ; multithread non retenu |
+
+Accélérations sans changement de coup (30 novembre) : la table des rayons (T-06) et les coups killer (T-01) laissent le coup choisi identique à profondeur égale ; elles se mesurent donc au temps. Sur 63 positions de parties au hasard, approfondissement itératif jusqu'à la profondeur 5 : la table des rayons rend la recherche environ 1,6 fois plus rapide (même nombre de positions explorées), puis les coups killer font passer de 509 M à 158 M positions et de 92 s à 37 s, avec les mêmes 63 coups choisis.
+
+Bilan des heuristiques (T-02) : aucune variante ne bat la différence de mobilité de CP1-08, qui reste l'évaluation retenue. Les gains mesurés viennent tous de la recherche : table de transposition (T-04), puis, le 30 novembre, itération interrompue et accélérations (T-01, T-06). Les ouvertures étant tirées au hasard, une série de 40 parties ne permet pas de conclure : seules les séries de 100 parties servent à décider.
 
 ## Démonstration du point de contrôle 1
 

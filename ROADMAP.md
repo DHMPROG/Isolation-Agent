@@ -61,6 +61,8 @@ final class Board {
     final int[] cells;              // case (x, y) à l'indice y * cols + x, y = 0 : rangée du haut (rangée = rows - y)
     final int[] pawn = new int[2];  // case du pion de chaque joueur
     int destroyed;                  // nombre de cases détruites
+    long hash;                      // clé de Zobrist de la position, tenue à jour par play et undo (T-04)
+    final int[] rays;               // case voisine à 1, 2 ou 3 cases dans chaque direction, -1 hors du plateau (T-06)
     Board(int cols, int rows, String data); // data : valeurs reçues avec les messages 1 et 2
     void play(Move m);              // applique un coup
     void undo(Move m);              // annule le dernier coup appliqué
@@ -75,6 +77,7 @@ record Move(int from, int to, int destroy) {
 
 final class MoveGenerator {
     static int[] destinations(Board b, int player);  // cases d'arrivée du pion de player
+    static int mobility(Board b, int player);        // nombre de cases d'arrivée, sans tableau (T-06)
     static int[] targets(Board b, int opponent);     // cases destructibles autour du pion adverse
     static List<Move> moves(Board b, int player);    // coups complets
 }
@@ -86,7 +89,9 @@ final class Evaluator {
 
 final class AlphaBeta {
     static long nodes;                               // positions explorées par la dernière recherche
-    static Move bestMove(Board b, int player, int depth); // alpha-bêta ; la gestion du temps viendra avec CP2-01
+    static int depthReached;                         // profondeur de la dernière itération complète de bestMoveUntil
+    static Move bestMoveUntil(Board b, int player, long deadline); // approfondissement itératif jusqu'à l'échéance (System.nanoTime)
+    static Move bestMove(Board b, int player, int depth); // alpha-bêta à profondeur fixe, table vide au départ
     static Move bestMoveMinimax(Board b, int player, int depth); // Minimax sans élagage, référence des tests
 }
 ```
@@ -129,15 +134,15 @@ Objectif : le programme est testé en rouge et en noir, respecte le temps allou�
 
 | ID | Tâche | Dépend de | Responsable | Statut |
 |---|---|---|---|---|
-| [CP2-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/19) | Gestion du temps par coup | CP1-10 | - | À faire |
-| [CP2-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/20) | Approfondissement itératif (iterative deepening) | CP2-01 | - | À faire |
-| [CP2-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/21) | Validation du coup reçu de l'adversaire | CP1-06 | - | À faire |
-| [CP2-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/22) | Gestion des messages 4 (coup invalide) et 5 (fin de partie) | CP1-11 | - | À faire |
-| [CP2-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/23) | Enchaîner plusieurs parties sans redémarrer le client | CP1-11 | - | À faire |
-| [CP2-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/24) | Tests complets comme joueur rouge et comme joueur noir | CP2-02, CP2-05 | - | À faire |
-| [CP2-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/25) | Générer Client-eq307.jar et le valider sur une machine du laboratoire | CP1-11 | - | À faire |
-| [CP2-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/26) | Tests en mode batch contre le serveur niveau 1 | CP2-06 | - | À faire |
-| [CP2-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/27) | Préparer la démonstration du point de contrôle 2 | CP2-07, CP2-08 | - | À faire |
+| [CP2-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/19) | Gestion du temps par coup | CP1-10 | @DHMPROG | Terminé |
+| [CP2-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/20) | Approfondissement itératif (iterative deepening) | CP2-01 | @DHMPROG | Terminé |
+| [CP2-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/21) | Validation du coup reçu de l'adversaire | CP1-06 | @DHMPROG | Terminé |
+| [CP2-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/22) | Gestion des messages 4 (coup invalide) et 5 (fin de partie) | CP1-11 | @PeetaBread | Terminé |
+| [CP2-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/23) | Enchaîner plusieurs parties sans redémarrer le client | CP1-11 | @DHMPROG | Terminé |
+| [CP2-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/24) | Tests complets comme joueur rouge et comme joueur noir | CP2-02, CP2-05 | @DHMPROG | Terminé |
+| [CP2-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/25) | Générer Client-eq307.jar et le valider sur une machine du laboratoire | CP1-11 | @DHMPROG | Terminé |
+| [CP2-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/26) | Tests en mode batch contre le serveur niveau 1 | CP2-06 | @DHMPROG | Terminé |
+| [CP2-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/27) | Préparer la démonstration du point de contrôle 2 | CP2-07, CP2-08 | @DHMPROG | Terminé |
 
 ## Phase 3 - Performance et tournoi
 
@@ -145,16 +150,16 @@ Objectif : battre le serveur au niveau 2 (2 points), au niveau 3 (bonus de 2 poi
 
 | ID | Tâche | Dépend de | Responsable | Statut |
 |---|---|---|---|---|
-| [T-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/28) | Ordonnancement des coups pour améliorer l'élagage | CP2-02 | - | À faire |
-| [T-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/29) | Heuristiques avancées | CP1-08 | - | À faire |
-| [T-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/30) | Détection de partition du plateau et fin de partie exacte | CP1-08 | - | À faire |
-| [T-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/31) | Table de transposition avec hachage de Zobrist | CP2-02 | - | À faire |
-| [T-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/32) | Réduire le facteur de branchement | CP1-06 | - | À faire |
-| [T-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/33) | Optimisation des structures de données | CP1-10 | - | À faire |
-| [T-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/34) | Procédure de comparaison de deux versions de l'IA | CP2-08 | - | À faire |
-| [T-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/35) | Battre le serveur au niveau 2 de façon fiable | T-01, T-02 | - | À faire |
-| [T-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/36) | Battre le serveur au niveau 3 (bonus) | T-08 | - | À faire |
-| [T-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/37) | Version finale pour le tournoi | T-08 | - | À faire |
+| [T-01](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/28) | Ordonnancement des coups pour améliorer l'élagage | CP2-02 | @SillyBiIIy, @DHMPROG | Terminé |
+| [T-02](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/29) | Heuristiques avancées | CP1-08 | @DHMPROG | Terminé |
+| [T-03](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/30) | Détection de partition du plateau et fin de partie exacte | CP1-08 | @DHMPROG | Terminé |
+| [T-04](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/31) | Table de transposition avec hachage de Zobrist | CP2-02 | @DHMPROG | Terminé |
+| [T-05](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/32) | Réduire le facteur de branchement | CP1-06 | @SillyBiIIy | Terminé |
+| [T-06](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/33) | Optimisation des structures de données | CP1-10 | @PeetaBread, @DHMPROG | Terminé |
+| [T-07](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/34) | Procédure de comparaison de deux versions de l'IA | CP2-08 | @DHMPROG | Terminé |
+| [T-08](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/35) | Battre le serveur au niveau 2 de façon fiable | T-01, T-02 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
+| [T-09](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/36) | Battre le serveur au niveau 3 (bonus) | T-08 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
+| [T-10](https://github.com/DHMPROG/LOG200-Laboratoire-Isolation/issues/37) | Version finale pour le tournoi | T-08 | @DHMPROG, @PeetaBread, @SillyBiIIy | Terminé |
 
 ## Phase 4 - Rapport
 
@@ -188,3 +193,19 @@ Ajouter une ligne pour tout travail qui n'apparaît pas clairement dans le code 
 | 2026-11-10 | @DHMPROG | CP1-11, CP1-12 | 4 parties contre le niveau 1, minuterie de 5 s, profondeur 3 : 1 victoire et 1 défaite dans chaque couleur ; aucun coup refusé, 25 ms par coup en moyenne et 142 ms au plus ; parties enchaînées sur la même connexion, plateau affiché après chaque coup |
 | 2026-11-11 | @DHMPROG | CP1-10, CP1-13 | Nombre de positions explorées (`AlphaBeta.nodes`) affiché par le client et vérifié par les tests : sur les 109 recherches du test, alpha-bêta explore 29 % des positions de Minimax, et le test échoue si l'élagage est désactivé ; scénario de démonstration dans le README |
 | 2026-11-11 | @DHMPROG | CP1-12, CP1-13 | Démonstration répétée avant la séance selon le scénario du README : tests, `.jar` et parties contre le niveau 1, plateau de la console conforme à la fenêtre du serveur |
+| 2026-11-21 | @DHMPROG | CP2-01, CP2-02 | Approfondissement itératif borné par le temps reçu dans le message 0, moins une réserve de 10 % (au moins 150 ms) ; l'itération interrompue est abandonnée et la profondeur atteinte est affichée à chaque coup. 20 parties à 1 s contre notre propre client (arbitre T-07) : aucun dépassement, coup le plus long 862 ms |
+| 2026-11-21 | @DHMPROG | T-07 | Arbitre local `test/Arena.java` (`java Build.java arena`) : même protocole que le serveur, couleurs alternées sur la même ouverture, coups vérifiés, dépassements comptés ; procédure et tableau des résultats dans le README |
+| 2026-11-21 | @DHMPROG | T-04 | Table de transposition avec clé de Zobrist : profondeur 4 au lieu de 3 en 300 ms au départ ; 68 victoires sur 120 contre la version sans table |
+| 2026-11-21 | @DHMPROG | T-03, T-02 | Partition et six variantes d'évaluation comparées en séries de 40 et 100 parties : aucune ne bat la différence de mobilité ; la partition (103 victoires sur 240) est retirée. Détail dans le README, section « Comparer deux versions de l'IA » |
+| 2026-11-21 | @DHMPROG | CP2-06 | Séries contre le serveur niveau 1, pilotées par UI Automation : 1 s par coup, 10 victoires sur 10 en rouge et 10 sur 10 en noir ; 5 s par coup, 4 victoires sur 5 en rouge et 5 sur 5 en noir. Aucun dépassement de temps ni coup refusé, coup le plus long 4510 ms sur 5000 |
+| 2026-11-21 | @DHMPROG | T-02, CP2-05 | Revue et audit du dépôt : un pion bloqué en partie par le pion adverse n'est plus évalué comme perdu, un message illisible n'arrête plus le client, tests du temps de recherche et de la table de transposition |
+| 2026-11-24 | @PeetaBread | CP2-04 | Message 4 : notre coup est annulé et un autre coup valide est envoyé, sans jamais renvoyer un coup refusé ; message 5 : résultat affiché |
+| 2026-11-24 | @DHMPROG | CP2-03, CP2-04 | CP2-03 repris (échéance du lendemain) : coup adverse vérifié et signalé s'il est invalide, appliqué quand même s'il déplace le pion adverse (le serveur fait foi), avec ses tests. CP2-03 et CP2-04 vérifiés de bout en bout avec un faux serveur : nouveau coup valide 13 ms après un message 4, coup adverse invalide signalé sans arrêt, deux parties sur la même connexion |
+| 2026-11-25 | @DHMPROG | CP2-03, CP2-08 | CP2-03 : le coup adverse jugé invalide est de nouveau appliqué s'il part du pion adverse (le serveur fait foi) au lieu d'arrêter la partie ; 115 vérifications passent. Série finale avec le `.jar` présenté (T-01 compris), 5 s par coup contre le niveau 1 : 5 victoires sur 5 en rouge et 5 sur 5 en noir, sans redémarrer le client. Aucun dépassement de temps ni coup refusé, coup le plus long 4509 ms, profondeur moyenne 4,8 à 4,9 |
+| 2026-11-30 | @DHMPROG | CP2-03, CP2-04, CP2-05, T-01 | Corrections de la revue du 25 novembre : garde inutile retirée au message 3, une ligne du serveur qui ne commence pas par un nombre est ignorée au lieu d'arrêter le client (vérifié avec un faux serveur), reprise après un message 4 sortie dans `Client.replacement` et testée, test du piège porté à la profondeur 4 pour que le tri des coups y tourne, javadoc du tri. 118 vérifications passent |
+| 2026-11-30 | @DHMPROG | T-01, T-06 | Le meilleur coup de l'itération interrompue est gardé (63 victoires sur 100 contre la version précédente). Table des rayons et mobilité sans tableau (profil : 70 % du temps passait dans le calcul des cases voisines), puis coups killer : profondeur 5 atteinte 2,5 fois plus vite avec les mêmes coups choisis. Seuil du tri à 2 et réduction des coups tardifs (LMR) essayés et écartés. Ladder log200.thevhome.com : notre .jar du 25 novembre classé 33e sur 38, Elo provisoire 1594 après 8 parties |
+| 2026-11-30 | @DHMPROG | T-08, T-09, T-06 | Version `a39155f` contre le serveur à 5 s par coup (niveau choisi à la main, relu avant Start) : niveau 2, 5 victoires sur 5 en rouge et 5 sur 5 en noir ; niveau 3, 5 sur 5 en rouge et 3 sur 5 en noir (18 victoires sur 20 en tout). Aucun dépassement, coup le plus long 4591 ms. Dans les 2 défaites, la défaite forcée n'est vue que 4 coups avant la fin, à la profondeur 7 à 9 : la partie se perd en fin de partie, au-delà de notre horizon |
+| 2026-11-30 | @DHMPROG | T-06 | Recherche sur plusieurs fils (Lazy SMP) essayée pour les machines i7 vPro du labo : un fil par processeur logique moins un, copie du plateau par fil, table de transposition partagée sans verrou (clé combinée aux données). 15 fils contre un fil : 55 victoires sur 100 (pas mesurable) ; avec un coup de racine différent par fil d'aide, profondeur 4,94 contre 4,73 à 1 s mais 37 victoires sur 96. Table à deux cases par entrée : aucun gain. Non retenue ; code gardé sur la branche `t06-multithread`. Version du tournoi : `eb3aeeb` (un fil) |
+| 2026-12-01 | @DHMPROG | T-10 | Ladder : la version `eb3aeeb` (build `d2d6bf83`, même empreinte que le .jar) est 23e sur 39, Elo 1968 après 614 parties (250 victoires), contre 1686 et 31e pour la version du 25 novembre. Documents de travail versionnés : PLAN-TOURNOI, REVUE-ET-AUDIT, POINT-DE-CONTROLE-1 et 2, CP2-RESTE-A-FAIRE |
+| 2026-12-01 | @DHMPROG | CP2-07, T-10 | `.jar` de la version `eb3aeeb` lancé avec Java 17.0.18 (`java -jar`, comme sur les machines du labo) par l'arbitre : 6 parties complètes à 5 s par coup contre la version du 25 novembre, 4 victoires, aucun dépassement de temps ni coup refusé, coup le plus long 4532 ms, profondeur moyenne 5,6. Reste à le refaire sur une machine du labo |
+| 2026-12-02 | @DHMPROG | T-06, T-10 | Nuit sur le ladder de la version multithread (build `f2ccafb2`) : 595 parties, 240 victoires, Elo 2060 (21e sur 40) contre 1965 pour `eb3aeeb`. Mais contre les mêmes adversaires l'écart n'est que de 56 points (performance 2030 contre 1974, environ 15 d'incertitude chacune), et les niveaux 2 à 4 du serveur ont pris 17 à 35 points pendant la nuit : il reste 20 à 40 points, à peine plus que le bruit. Le ladder l'a jouée sans multithread (indicateur `multithread: false`), donc le gain des fils n'y est pas mesuré. Aucun dépassement de notre part (les 7 dépassements sont ceux d'eq116), coup le plus long 888 ms pour 1000. Tournoi du ladder (5 s par coup) : 13e sur 32, victoires contre eq100 (2-1) et eq400 (2-0), défaites contre eq200 et eq407. Règle du plan : pas de gain net, on remet `eb3aeeb` |
